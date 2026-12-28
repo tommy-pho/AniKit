@@ -1,0 +1,132 @@
+import { useState } from 'react'
+import { list, listByCategory } from '../store/blockStore'
+import { CATEGORY_METADATA } from '../types/categories'
+import Button from './Button'
+import type { CategoryFilterValue } from './CategoryFilter'
+import './BlockGrid.css'
+
+interface BlockGridProps {
+  category: CategoryFilterValue
+}
+
+const RELATIVE_DATE_FORMATTER = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
+
+const DATE_DIVISIONS: Array<{ amount: number; unit: Intl.RelativeTimeFormatUnit }> = [
+  { amount: 60, unit: 'second' },
+  { amount: 60, unit: 'minute' },
+  { amount: 24, unit: 'hour' },
+  { amount: 7, unit: 'day' },
+  { amount: 4.34524, unit: 'week' },
+  { amount: 12, unit: 'month' },
+  { amount: Number.POSITIVE_INFINITY, unit: 'year' }
+]
+
+const HTML_ENTITIES: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' '
+}
+
+function formatRelativeDate(isoDate: string): string {
+  const timestamp = Date.parse(isoDate)
+
+  if (Number.isNaN(timestamp)) return 'Unknown date'
+
+  let duration = (timestamp - Date.now()) / 1000
+
+  for (const division of DATE_DIVISIONS) {
+    if (Math.abs(duration) < division.amount) {
+      return RELATIVE_DATE_FORMATTER.format(Math.round(duration), division.unit)
+    }
+
+    duration /= division.amount
+  }
+
+  return RELATIVE_DATE_FORMATTER.format(Math.round(duration), 'year')
+}
+
+function decodeHtmlEntities(text: string): string {
+  return text.replace(/&(amp|lt|gt|quot|apos|nbsp|#39);/gi, (match, entity: string) => {
+    const key = entity.toLowerCase()
+
+    if (key === '#39') return "'"
+
+    return HTML_ENTITIES[key] ?? match
+  })
+}
+
+function getBodyPreview(body: string): string {
+  const plainText = body
+    .replace(/<!--[\s\S]*?-->/g, '\n')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|li|h[1-6]|blockquote|tr)>/gi, '\n')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/^\s*```.*$/gm, '')
+    .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+    .replace(/^\s{0,3}>\s?/gm, '')
+    .replace(/^\s{0,3}([-*+]|\d+\.)\s+/gm, '')
+    .replace(/^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/gm, '')
+    .replace(/`([^`]*)`/g, '$1')
+    .replace(/[*_~]+/g, '')
+
+  return decodeHtmlEntities(plainText)
+    .split(/\r?\n/)
+    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .slice(0, 3)
+    .join('\n')
+}
+
+function BlockGrid({ category }: BlockGridProps): React.JSX.Element {
+  const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null)
+  const blocks = category === 'all' ? list() : listByCategory(category)
+
+  if (blocks.length === 0) {
+    return (
+      <div className="block-grid-empty">
+        <p className="block-grid-empty__text">No blocks yet</p>
+        <Button variant="secondary">Add block</Button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="block-grid">
+      {blocks.map((block) => {
+        const categoryMeta = CATEGORY_METADATA[block.category]
+        const isSelected = selectedBlockId === block.id
+        const preview = getBodyPreview(block.body)
+
+        return (
+          <button
+            key={block.id}
+            type="button"
+            className={`block-card${isSelected ? ' block-card--selected' : ''}`}
+            aria-pressed={isSelected}
+            onClick={() => setSelectedBlockId(block.id)}
+          >
+            <span className="block-card__meta">
+              <span className="block-card__category" style={{ color: categoryMeta.accent }}>
+                <span className="block-card__category-dot" aria-hidden="true" />
+                {categoryMeta.label}
+              </span>
+              <time className="block-card__updated" dateTime={block.updatedAt}>
+                Updated {formatRelativeDate(block.updatedAt)}
+              </time>
+            </span>
+
+            <span className="block-card__title">{block.title}</span>
+            <span className="block-card__preview">{preview || 'No preview available.'}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+export default BlockGrid

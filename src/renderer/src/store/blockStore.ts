@@ -8,7 +8,7 @@ import {
 
 export const BLOCK_STORAGE_KEY = 'anikit.blocks'
 
-// TODO: Replace this placeholder with the supplied migratory birds markdown.
+// TODO: Real migratory-birds markdown is still pending; keep this placeholder until it is supplied.
 const MIGRATORY_BIRDS_MARKDOWN = `## Migratory Birds
 
 _Migratory birds markdown placeholder. Replace this body with the supplied copy._
