@@ -272,6 +272,15 @@
   color: var(--accent-active);
 }
 
+.anikit-preview .anikit-highlight {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius);
+  background-color: var(--accent-soft);
+  color: inherit;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
 .anikit-preview blockquote {
   margin: var(--space-2) 0;
   padding: var(--space-1) var(--space-3);

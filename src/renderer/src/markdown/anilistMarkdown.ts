@@ -342,6 +342,58 @@ function configurePurifier(): void {
   })
 }
 
+const BLOCK_LEVEL_SELECTOR =
+  'p, div, section, article, aside, header, footer, main, nav, h1, h2, h3, h4, h5, h6, blockquote, pre, ul, ol, li, dl, dt, dd, table, thead, tbody, tfoot, tr, th, td, figure, figcaption, hr, form, fieldset, details, summary'
+
+/**
+ * AniList's bare <a>…</a> markup is a highlight, not a link. Anchors with a
+ * non-empty href stay clickable; href-less anchors become clean highlight spans.
+ * Using the browser's HTML parser here also repairs unclosed or misnested tags.
+ * A reconstructed anchor that wraps block content (for example, an unclosed
+ * tag carried into the next paragraph) is unwrapped instead of turning into a
+ * span that would incorrectly highlight or nest block elements.
+ */
+function convertHrefLessAnchorsToHighlights(html: string): string {
+  if (!/<a(?:\s|>)/i.test(html)) return html
+
+  const parsed = new DOMParser().parseFromString(html, 'text/html')
+  const unwrap = (element: Element): void => {
+    const parent = element.parentNode
+
+    if (parent === null) return
+
+    while (element.firstChild !== null) {
+      parent.insertBefore(element.firstChild, element)
+    }
+
+    element.remove()
+  }
+
+  for (const anchor of [...parsed.body.querySelectorAll('a')]) {
+    const href = anchor.getAttribute('href')
+
+    if (href !== null && href.trim() !== '') continue
+    if (
+      (anchor.textContent ?? '').trim() === '' ||
+      anchor.querySelector(BLOCK_LEVEL_SELECTOR) !== null
+    ) {
+      unwrap(anchor)
+      continue
+    }
+
+    const highlight = parsed.createElement('span')
+    highlight.className = 'anikit-highlight'
+
+    while (anchor.firstChild !== null) {
+      highlight.appendChild(anchor.firstChild)
+    }
+
+    anchor.replaceWith(highlight)
+  }
+
+  return parsed.body.innerHTML
+}
+
 /**
  * Renders AniList-flavoured markdown to sanitized HTML for the live preview.
  * The stored body is never modified by this function.
@@ -353,7 +405,7 @@ export function renderAniListMarkdown(source: string): string {
 
   const rawHtml = markdown.parse(source) as string
 
-  return DOMPurify.sanitize(rawHtml, {
+  const sanitized = DOMPurify.sanitize(rawHtml, {
     USE_PROFILES: { html: true },
     ADD_ATTR: ['style', 'target', 'loading', 'tabindex'],
     ALLOW_DATA_ATTR: false,
@@ -384,4 +436,6 @@ export function renderAniListMarkdown(source: string): string {
     ],
     FORBID_ATTR: ['srcdoc', 'srcset', 'formaction', 'action', 'ping']
   }) as string
+
+  return convertHrefLessAnchorsToHighlights(sanitized)
 }
