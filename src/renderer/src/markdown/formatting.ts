@@ -1,0 +1,191 @@
+export type MarkdownFormatAction =
+  | 'bold'
+  | 'italic'
+  | 'strikethrough'
+  | 'spoiler'
+  | 'center'
+  | 'header'
+  | 'quote'
+  | 'link'
+  | 'image'
+  | 'image-percent'
+  | 'youtube'
+  | 'webm'
+
+export interface MarkdownFormatEdit {
+  value: string
+  selectionStart: number
+  selectionEnd: number
+}
+
+export interface MarkdownFormatOptions {
+  /** Raw window.prompt() result for the "Image %" action. null means canceled. */
+  imagePercent?: string | null
+}
+
+export interface MarkdownFormatResult {
+  edit?: MarkdownFormatEdit
+  error?: string
+}
+
+const WRAPPED_FORMATS: Partial<
+  Record<MarkdownFormatAction, { before: string; after: string; placeholder: string }>
+> = {
+  bold: { before: '__', after: '__', placeholder: 'text' },
+  italic: { before: '_', after: '_', placeholder: 'text' },
+  strikethrough: { before: '~~', after: '~~', placeholder: 'text' },
+  spoiler: { before: '~!', after: '!~', placeholder: 'text' },
+  center: { before: '~~~', after: '~~~', placeholder: 'text' }
+}
+
+const IMAGE_PERCENT_ERROR = 'Image percentage must be a whole number between 1 and 100.'
+
+function clampSelection(
+  value: string,
+  selectionStart: number,
+  selectionEnd: number
+): { start: number; end: number } {
+  const start = Math.max(0, Math.min(value.length, Math.min(selectionStart, selectionEnd)))
+  const end = Math.max(0, Math.min(value.length, Math.max(selectionStart, selectionEnd)))
+
+  return { start, end }
+}
+
+function wrapSelection(
+  value: string,
+  start: number,
+  end: number,
+  before: string,
+  after: string,
+  placeholder: string
+): MarkdownFormatEdit {
+  const selected = value.slice(start, end)
+  const content = selected || placeholder
+  const contentStart = start + before.length
+
+  return {
+    value: `${value.slice(0, start)}${before}${content}${after}${value.slice(end)}`,
+    selectionStart: contentStart,
+    selectionEnd: contentStart + content.length
+  }
+}
+
+function insertWrappedUrl(
+  value: string,
+  start: number,
+  end: number,
+  prefix: string,
+  suffix: string,
+  content: string
+): MarkdownFormatEdit {
+  const contentStart = start + prefix.length
+
+  return {
+    value: `${value.slice(0, start)}${prefix}${content}${suffix}${value.slice(end)}`,
+    selectionStart: contentStart,
+    selectionEnd: contentStart + content.length
+  }
+}
+
+function prefixLines(
+  value: string,
+  start: number,
+  end: number,
+  prefix: string
+): MarkdownFormatEdit {
+  const hasSelection = end > start
+  const lineStart = value.lastIndexOf('\n', start - 1) + 1
+  const effectiveEnd = hasSelection && value[end - 1] === '\n' ? end - 1 : end
+  const newlineIndex = value.indexOf('\n', effectiveEnd)
+  const lineEnd = newlineIndex === -1 ? value.length : newlineIndex
+  const block = value.slice(lineStart, lineEnd)
+
+  if (!hasSelection && block === '') {
+    const placeholder = 'text'
+    const contentStart = lineStart + prefix.length
+
+    return {
+      value: `${value.slice(0, lineStart)}${prefix}${placeholder}${value.slice(lineEnd)}`,
+      selectionStart: contentStart,
+      selectionEnd: contentStart + placeholder.length
+    }
+  }
+
+  const lines = block.split('\n')
+  const prefixedBlock = lines.map((line) => `${prefix}${line}`).join('\n')
+
+  if (hasSelection) {
+    return {
+      value: value.slice(0, lineStart) + prefixedBlock + value.slice(lineEnd),
+      selectionStart: start + prefix.length,
+      selectionEnd: end + lines.length * prefix.length
+    }
+  }
+
+  const caret = start + prefix.length
+
+  return {
+    value: value.slice(0, lineStart) + prefixedBlock + value.slice(lineEnd),
+    selectionStart: caret,
+    selectionEnd: caret
+  }
+}
+
+export function formatMarkdown(
+  action: MarkdownFormatAction,
+  value: string,
+  selectionStart: number,
+  selectionEnd: number,
+  options: MarkdownFormatOptions = {}
+): MarkdownFormatResult {
+  const { start, end } = clampSelection(value, selectionStart, selectionEnd)
+  const selected = value.slice(start, end)
+  const wrapped = WRAPPED_FORMATS[action]
+
+  if (wrapped) {
+    return {
+      edit: wrapSelection(value, start, end, wrapped.before, wrapped.after, wrapped.placeholder)
+    }
+  }
+
+  switch (action) {
+    case 'header':
+      return { edit: prefixLines(value, start, end, '# ') }
+    case 'quote':
+      return { edit: prefixLines(value, start, end, '> ') }
+    case 'link':
+      return {
+        edit: insertWrappedUrl(value, start, end, `[${selected || 'text'}](`, ')', 'url')
+      }
+    case 'image':
+      return {
+        edit: insertWrappedUrl(value, start, end, 'img%(', ')', selected || 'url')
+      }
+    case 'image-percent': {
+      if (options.imagePercent === null) return {}
+
+      const rawPercent = (options.imagePercent ?? '').trim()
+      const percentText = rawPercent === '' ? '100' : rawPercent
+
+      if (!/^\d{1,3}$/.test(percentText)) return { error: IMAGE_PERCENT_ERROR }
+
+      const percent = Number(percentText)
+
+      if (percent < 1 || percent > 100) return { error: IMAGE_PERCENT_ERROR }
+
+      return {
+        edit: insertWrappedUrl(value, start, end, `img${percent}%(`, ')', selected || 'url')
+      }
+    }
+    case 'youtube':
+      return {
+        edit: insertWrappedUrl(value, start, end, 'youtube(', ')', selected || 'url')
+      }
+    case 'webm':
+      return {
+        edit: insertWrappedUrl(value, start, end, 'webm(', ')', selected || 'url')
+      }
+    default:
+      return {}
+  }
+}

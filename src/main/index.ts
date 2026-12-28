@@ -193,18 +193,28 @@ async function readStore(legacyRaw: unknown): Promise<StoreFile> {
   return migrated
 }
 
+// Store reads may migrate/seed the file, and writes are read-modify-write. Serializing
+// them prevents concurrent startup reads from seeding different UUIDs and losing edits.
+let storeQueue: Promise<void> = Promise.resolve()
+
+function withStoreLock<T>(task: () => Promise<T>): Promise<T> {
+  const result = storeQueue.then(task, task)
+  storeQueue = result.then(
+    () => undefined,
+    () => undefined
+  )
+  return result
+}
+
 function registerStorageHandlers(): void {
-  ipcMain.handle(
-    BLOCKS_READ_CHANNEL,
-    async (_event, legacyRaw?: unknown) => (await readStore(legacyRaw)).blocks
+  ipcMain.handle(BLOCKS_READ_CHANNEL, async (_event, legacyRaw?: unknown) =>
+    withStoreLock(async () => (await readStore(legacyRaw)).blocks)
   )
-  ipcMain.handle(
-    CATEGORIES_READ_CHANNEL,
-    async (_event, legacyRaw?: unknown) => (await readStore(legacyRaw)).categories
+  ipcMain.handle(CATEGORIES_READ_CHANNEL, async (_event, legacyRaw?: unknown) =>
+    withStoreLock(async () => (await readStore(legacyRaw)).categories)
   )
-  ipcMain.handle(
-    LINKS_READ_CHANNEL,
-    async (_event, legacyRaw?: unknown) => (await readStore(legacyRaw)).links
+  ipcMain.handle(LINKS_READ_CHANNEL, async (_event, legacyRaw?: unknown) =>
+    withStoreLock(async () => (await readStore(legacyRaw)).links)
   )
 
   ipcMain.handle(BLOCKS_WRITE_CHANNEL, async (_event, blocks: unknown, legacyRaw?: unknown) => {
@@ -218,8 +228,10 @@ function registerStorageHandlers(): void {
       throw new TypeError('writeBlocks received an invalid ContentBlock.')
     }
 
-    const store = await readStore(legacyRaw)
-    await writeStore({ ...store, blocks: validBlocks })
+    await withStoreLock(async () => {
+      const store = await readStore(legacyRaw)
+      await writeStore({ ...store, blocks: validBlocks })
+    })
   })
 
   ipcMain.handle(
@@ -235,8 +247,10 @@ function registerStorageHandlers(): void {
         throw new TypeError('writeCategories received an invalid Category.')
       }
 
-      const store = await readStore(legacyRaw)
-      await writeStore({ ...store, categories: validCategories })
+      await withStoreLock(async () => {
+        const store = await readStore(legacyRaw)
+        await writeStore({ ...store, categories: validCategories })
+      })
     }
   )
 
@@ -251,8 +265,10 @@ function registerStorageHandlers(): void {
       throw new TypeError('writeLinks received an invalid Link.')
     }
 
-    const store = await readStore(legacyRaw)
-    await writeStore({ ...store, links: validLinks })
+    await withStoreLock(async () => {
+      const store = await readStore(legacyRaw)
+      await writeStore({ ...store, links: validLinks })
+    })
   })
 }
 
@@ -300,7 +316,7 @@ function registerBackupHandlers(): void {
 
       const filePath =
         extname(selection.filePath) === '' ? `${selection.filePath}.json` : selection.filePath
-      const store = await readStore(undefined)
+      const store = await withStoreLock(() => readStore(undefined))
       const data = {
         blocks: store.blocks,
         categories: store.categories,
@@ -367,7 +383,7 @@ function registerBackupHandlers(): void {
 
       if (!parsed.ok) return { status: 'error', message: parsed.message }
 
-      const current = await readStore(undefined)
+      const current = await withStoreLock(() => readStore(undefined))
       const token = crypto.randomUUID()
 
       pendingImport = { token, data: parsed.data, filePath }
@@ -406,7 +422,7 @@ function registerBackupHandlers(): void {
 
       try {
         // Single validated replace: the whole store is written once from the parsed backup.
-        await writeStore(pending.data)
+        await withStoreLock(() => writeStore(pending.data))
         pendingImport = null
 
         return { status: 'imported', summary: summarizeBackup(pending.data) }

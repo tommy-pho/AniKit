@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { renderAniListMarkdown } from '../markdown/anilistMarkdown'
+import { formatMarkdown, type MarkdownFormatAction } from '../markdown/formatting'
 import { create, remove, update } from '../store/blockStore'
 import { list as listCategories } from '../store/categoryStore'
 import { resolve } from '../store/linkStore'
@@ -22,6 +24,21 @@ interface BlockDraft {
 }
 
 type BusyAction = 'save' | 'duplicate' | 'delete' | null
+
+const FORMAT_BUTTONS: Array<{ action: MarkdownFormatAction; label: string }> = [
+  { action: 'bold', label: 'Bold' },
+  { action: 'italic', label: 'Italic' },
+  { action: 'strikethrough', label: 'Strikethrough' },
+  { action: 'spoiler', label: 'Spoiler' },
+  { action: 'center', label: 'Center' },
+  { action: 'header', label: 'Header' },
+  { action: 'quote', label: 'Quote' },
+  { action: 'link', label: 'Link' },
+  { action: 'image', label: 'Image' },
+  { action: 'image-percent', label: 'Image %' },
+  { action: 'youtube', label: 'YouTube' },
+  { action: 'webm', label: 'WebM' }
+]
 
 function parseTags(tagsText: string): string[] {
   return tagsText
@@ -47,7 +64,11 @@ function BlockEditor({
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [showPreview, setShowPreview] = useState(true)
   const copyTimerRef = useRef<number | null>(null)
+  const bodyRef = useRef<HTMLTextAreaElement>(null)
+  const pendingSelectionRef = useRef<{ selectionStart: number; selectionEnd: number } | null>(null)
+  const previewHtml = useMemo(() => renderAniListMarkdown(draft.body), [draft.body])
 
   useEffect(() => {
     let cancelled = false
@@ -75,9 +96,73 @@ function BlockEditor({
     }
   }, [])
 
+  useEffect(() => {
+    const textarea = bodyRef.current
+    const selection = pendingSelectionRef.current
+
+    if (!textarea || selection === null) return
+
+    pendingSelectionRef.current = null
+    textarea.focus()
+    textarea.setSelectionRange(selection.selectionStart, selection.selectionEnd)
+  }, [draft.body])
+
   const updateField = (field: keyof BlockDraft, value: string): void => {
     setDraft((current) => ({ ...current, [field]: value }))
     if (field === 'body') setCopied(false)
+  }
+
+  const handleFormatMarkdown = (action: MarkdownFormatAction): void => {
+    const textarea = bodyRef.current
+
+    if (!textarea) return
+
+    const imagePercent =
+      action === 'image-percent'
+        ? window.prompt('Image width percentage (1-100):', '100')
+        : undefined
+    const result = formatMarkdown(
+      action,
+      textarea.value,
+      textarea.selectionStart,
+      textarea.selectionEnd,
+      { imagePercent }
+    )
+
+    if (result.error) {
+      setError(result.error)
+      return
+    }
+
+    if (!result.edit) return
+
+    setError(null)
+    pendingSelectionRef.current = {
+      selectionStart: result.edit.selectionStart,
+      selectionEnd: result.edit.selectionEnd
+    }
+    updateField('body', result.edit.value)
+  }
+
+  const toggleSpoiler = (target: EventTarget | null): void => {
+    if (!(target instanceof Element)) return
+
+    const spoiler = target.closest('.anikit-spoiler')
+
+    if (spoiler instanceof HTMLElement) spoiler.classList.toggle('anikit-spoiler--revealed')
+  }
+
+  const handlePreviewClick = (event: React.MouseEvent<HTMLDivElement>): void => {
+    toggleSpoiler(event.target)
+  }
+
+  const handlePreviewKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
+    if (event.key !== 'Enter' && event.key !== ' ') return
+    if (!(event.target instanceof HTMLElement)) return
+    if (!event.target.classList.contains('anikit-spoiler')) return
+
+    event.preventDefault()
+    event.target.classList.toggle('anikit-spoiler--revealed')
   }
 
   const handleSave = async (): Promise<void> => {
@@ -233,17 +318,68 @@ function BlockEditor({
           </div>
 
           <div className="block-editor__field">
-            <label htmlFor="block-editor-body" className="block-editor__label">
-              Body
-            </label>
-            <textarea
-              id="block-editor-body"
-              className="block-editor__control block-editor__body"
-              value={draft.body}
-              onChange={(event) => updateField('body', event.target.value)}
-              placeholder="Raw text or markup"
-              spellCheck={false}
-            />
+            <div className="block-editor__body-topline">
+              <label htmlFor="block-editor-body" className="block-editor__label">
+                Body
+              </label>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="block-editor__preview-toggle"
+                aria-pressed={showPreview}
+                aria-controls={showPreview ? 'block-editor-preview' : undefined}
+                onClick={() => setShowPreview((current) => !current)}
+              >
+                Preview
+              </Button>
+            </div>
+            <div className="block-editor__format-toolbar" role="toolbar" aria-label="Format body">
+              {FORMAT_BUTTONS.map(({ action, label }) => (
+                <Button
+                  key={action}
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => handleFormatMarkdown(action)}
+                  disabled={busyAction !== null}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+            <div
+              className={`block-editor__body-layout${
+                showPreview ? ' block-editor__body-layout--split' : ''
+              }`}
+            >
+              <textarea
+                ref={bodyRef}
+                id="block-editor-body"
+                className="block-editor__control block-editor__body"
+                value={draft.body}
+                onChange={(event) => updateField('body', event.target.value)}
+                placeholder="Raw AniList markdown or HTML"
+                spellCheck={false}
+              />
+              {showPreview && (
+                <div
+                  id="block-editor-preview"
+                  className="block-editor__preview"
+                  role="region"
+                  aria-label="Live preview"
+                >
+                  {draft.body.trim() === '' ? (
+                    <p className="block-editor__preview-empty">Nothing to preview yet.</p>
+                  ) : (
+                    <div
+                      className="anikit-preview block-editor__preview-content"
+                      onClick={handlePreviewClick}
+                      onKeyDown={handlePreviewKeyDown}
+                      dangerouslySetInnerHTML={{ __html: previewHtml }}
+                    />
+                  )}
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="block-editor__field">

@@ -1,0 +1,387 @@
+import DOMPurify from 'dompurify'
+import { Marked, type Token, type TokenizerAndRendererExtension, type Tokens } from 'marked'
+
+interface AniListToken extends Tokens.Generic {
+  raw: string
+  text?: string
+  tokens?: Token[]
+  url?: string
+  percent?: number
+}
+
+const HTML_ESCAPES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;'
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => HTML_ESCAPES[character] ?? character)
+}
+
+function hasUnsafeUrlCharacters(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index)
+
+    if (code <= 0x20 || code === 0x7f) return true
+  }
+
+  return false
+}
+
+function getUrlScheme(url: string): string | null {
+  const match = /^([a-z][a-z0-9+.-]*):/i.exec(url)
+  return match ? match[1].toLowerCase() : null
+}
+
+function sanitizeImageUrl(raw: string): string | null {
+  const url = raw.trim()
+
+  if (url === '' || hasUnsafeUrlCharacters(url)) return null
+
+  const scheme = getUrlScheme(url)
+
+  if (scheme === 'http' || scheme === 'https') return url
+  if (scheme === 'data' && /^data:image\//i.test(url)) return url
+
+  return null
+}
+
+function sanitizeEmbedUrl(raw: string): string | null {
+  const url = raw.trim()
+
+  if (url === '' || hasUnsafeUrlCharacters(url)) return null
+
+  const scheme = getUrlScheme(url)
+
+  return scheme === 'http' || scheme === 'https' ? url : null
+}
+
+/** Reads a parenthesised URL, allowing balanced parentheses inside it. */
+function readParenthesizedUrl(
+  source: string,
+  openIndex: number
+): { url: string; end: number } | null {
+  if (source[openIndex] !== '(') return null
+
+  let depth = 0
+
+  for (let index = openIndex; index < source.length; index += 1) {
+    const character = source[index]
+
+    if (character === '\n' || character === '\r') return null
+
+    if (character === '(') {
+      depth += 1
+    } else if (character === ')') {
+      depth -= 1
+
+      if (depth === 0) {
+        return { url: source.slice(openIndex + 1, index), end: index + 1 }
+      }
+    }
+  }
+
+  return null
+}
+
+const imageExtension: TokenizerAndRendererExtension = {
+  name: 'anilistImage',
+  level: 'inline',
+  start(source) {
+    return /img(?:\d{1,3})?%\(/i.exec(source)?.index
+  },
+  tokenizer(source) {
+    const match = /^img(\d{1,3})?%\(/i.exec(source)
+
+    if (!match) return undefined
+
+    const parsed = readParenthesizedUrl(source, match[0].length - 1)
+
+    if (!parsed) return undefined
+
+    const url = parsed.url.trim()
+
+    if (url === '') return undefined
+
+    const percent = match[1] === undefined ? 100 : Number(match[1])
+
+    if (!Number.isInteger(percent) || percent < 1 || percent > 100) return undefined
+
+    const token: AniListToken = {
+      type: 'anilistImage',
+      raw: source.slice(0, parsed.end),
+      url,
+      percent,
+      tokens: []
+    }
+
+    return token
+  },
+  renderer(token) {
+    const data = token as AniListToken
+    const url = sanitizeImageUrl(data.url ?? '')
+
+    if (url === null) return escapeHtml(data.raw)
+
+    const percent = Math.min(100, Math.max(0, data.percent ?? 100))
+
+    return `<img class="anikit-image" src="${escapeHtml(url)}" alt="" style="width: ${percent}%">`
+  }
+}
+
+function createEmbedExtension(
+  name: 'youtube' | 'webm',
+  label: string
+): TokenizerAndRendererExtension {
+  const startPattern = new RegExp(`${name}\\(`, 'i')
+  const anchoredPattern = new RegExp(`^${name}\\(`, 'i')
+
+  return {
+    name: `anilist-${name}`,
+    level: 'inline',
+    start(source) {
+      return startPattern.exec(source)?.index
+    },
+    tokenizer(source) {
+      const match = anchoredPattern.exec(source)
+
+      if (!match) return undefined
+
+      const parsed = readParenthesizedUrl(source, match[0].length - 1)
+
+      if (!parsed) return undefined
+
+      const url = parsed.url.trim()
+
+      if (url === '') return undefined
+
+      const token: AniListToken = {
+        type: `anilist-${name}`,
+        raw: source.slice(0, parsed.end),
+        url,
+        tokens: []
+      }
+
+      return token
+    },
+    renderer(token) {
+      const data = token as AniListToken
+      const url = sanitizeEmbedUrl(data.url ?? '')
+
+      if (url === null) return escapeHtml(data.raw)
+
+      return `<a class="anikit-embed anikit-embed--${name}" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer"><span class="anikit-embed__label">${label}</span><span class="anikit-embed__url">${escapeHtml(url)}</span></a>`
+    }
+  }
+}
+
+const spoilerExtension: TokenizerAndRendererExtension = {
+  name: 'anilistSpoiler',
+  level: 'inline',
+  start(source) {
+    return /~!/.exec(source)?.index
+  },
+  tokenizer(source) {
+    const match = /^~!([\s\S]+?)!~/.exec(source)
+
+    if (!match) return undefined
+
+    const token: AniListToken = {
+      type: 'anilistSpoiler',
+      raw: match[0],
+      text: match[1],
+      tokens: []
+    }
+
+    this.lexer.inlineTokens(token.text ?? '', token.tokens)
+
+    return token
+  },
+  renderer(token) {
+    const data = token as AniListToken
+
+    return `<span class="anikit-spoiler" role="button" tabindex="0" aria-label="Spoiler, hover or click to reveal">${this.parser.parseInline(data.tokens ?? [])}</span>`
+  }
+}
+
+const centerBlockExtension: TokenizerAndRendererExtension = {
+  name: 'anilistCenterBlock',
+  level: 'block',
+  start(source) {
+    const match = /(?:^|\n)[ \t]{0,3}~~~/.exec(source)
+
+    if (!match) return undefined
+
+    return match.index + (match[0][0] === '\n' ? 1 : 0)
+  },
+  tokenizer(source) {
+    const blockMatch = /^ {0,3}~~~[ \t]*\r?\n([\s\S]*?)\r?\n {0,3}~~~[ \t]*(?=\r?\n|$)/.exec(source)
+    const lineMatch = /^ {0,3}~~~[ \t]*(.+?)[ \t]*~~~[ \t]*(?=\r?\n|$)/.exec(source)
+    const match = blockMatch ?? lineMatch
+
+    if (!match) return undefined
+
+    const text = match[1].trim()
+
+    if (text === '') return undefined
+
+    const token: AniListToken = {
+      type: 'anilistCenterBlock',
+      raw: match[0],
+      text,
+      tokens: []
+    }
+
+    this.lexer.inlineTokens(token.text ?? '', token.tokens)
+
+    return token
+  },
+  renderer(token) {
+    const data = token as AniListToken
+
+    return `<div class="anikit-center">${this.parser.parseInline(data.tokens ?? [])}</div>`
+  }
+}
+
+const centerInlineExtension: TokenizerAndRendererExtension = {
+  name: 'anilistCenterInline',
+  level: 'inline',
+  start(source) {
+    return /~~~/.exec(source)?.index
+  },
+  tokenizer(source) {
+    const match = /^~~~([\s\S]+?)~~~/.exec(source)
+
+    if (!match) return undefined
+
+    const text = match[1].trim()
+
+    if (text === '') return undefined
+
+    const token: AniListToken = {
+      type: 'anilistCenterInline',
+      raw: match[0],
+      text,
+      tokens: []
+    }
+
+    this.lexer.inlineTokens(token.text ?? '', token.tokens)
+
+    return token
+  },
+  renderer(token) {
+    const data = token as AniListToken
+
+    return `<span class="anikit-center">${this.parser.parseInline(data.tokens ?? [])}</span>`
+  }
+}
+
+const markdown = new Marked({ gfm: true, breaks: true })
+
+markdown.use({
+  extensions: [
+    imageExtension,
+    createEmbedExtension('youtube', 'YouTube'),
+    createEmbedExtension('webm', 'WebM'),
+    spoilerExtension,
+    centerBlockExtension,
+    centerInlineExtension
+  ]
+})
+
+let purifierConfigured = false
+
+function configurePurifier(): void {
+  if (purifierConfigured) return
+
+  purifierConfigured = true
+
+  DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+    if (!(node instanceof Element)) return
+
+    const tagName = node.tagName.toLowerCase()
+    const style = node.getAttribute('style')
+
+    if (style !== null) {
+      const widthMatch = tagName === 'img' ? /^width:\s*(\d{1,3})%\s*;?$/i.exec(style.trim()) : null
+
+      if (widthMatch) {
+        const width = Math.min(100, Math.max(0, Number(widthMatch[1])))
+        node.setAttribute('style', `width: ${width}%`)
+      } else {
+        node.removeAttribute('style')
+      }
+    }
+
+    if (tagName === 'a') {
+      if (node.hasAttribute('href')) {
+        node.setAttribute('target', '_blank')
+        node.setAttribute('rel', 'noopener noreferrer')
+      } else {
+        node.removeAttribute('target')
+        node.removeAttribute('rel')
+      }
+    }
+
+    if (tagName === 'img') {
+      node.setAttribute('loading', 'lazy')
+      node.setAttribute('referrerpolicy', 'no-referrer')
+    }
+
+    if (node.classList.contains('anikit-spoiler')) {
+      node.setAttribute('tabindex', '0')
+      node.setAttribute('role', 'button')
+
+      if (!node.hasAttribute('aria-label')) {
+        node.setAttribute('aria-label', 'Spoiler, hover or click to reveal')
+      }
+    }
+  })
+}
+
+/**
+ * Renders AniList-flavoured markdown to sanitized HTML for the live preview.
+ * The stored body is never modified by this function.
+ */
+export function renderAniListMarkdown(source: string): string {
+  if (source.trim() === '') return ''
+
+  configurePurifier()
+
+  const rawHtml = markdown.parse(source) as string
+
+  return DOMPurify.sanitize(rawHtml, {
+    USE_PROFILES: { html: true },
+    ADD_ATTR: ['style', 'target', 'loading', 'tabindex'],
+    ALLOW_DATA_ATTR: false,
+    FORBID_TAGS: [
+      'script',
+      'style',
+      'iframe',
+      'frame',
+      'frameset',
+      'object',
+      'embed',
+      'form',
+      'input',
+      'button',
+      'textarea',
+      'select',
+      'option',
+      'optgroup',
+      'link',
+      'meta',
+      'base',
+      'template',
+      'video',
+      'audio',
+      'source',
+      'track',
+      'canvas'
+    ],
+    FORBID_ATTR: ['srcdoc', 'srcset', 'formaction', 'action', 'ping']
+  }) as string
+}
