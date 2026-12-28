@@ -3,9 +3,11 @@ import {
   GIF_FRAME_COUNT,
   drawAnimationFrame,
   getFrameDelayMs,
+  getLoopDurationMs,
   type GifAnimation,
   type GifIntensity
 } from './animations'
+import type { ShinyEffect } from './effects'
 
 export interface EncodeGifOptions {
   image: CanvasImageSource
@@ -16,6 +18,7 @@ export interface EncodeGifOptions {
   animation: GifAnimation
   speed: number
   intensity: GifIntensity
+  shiny?: ShinyEffect | null
 }
 
 const SAMPLE_PHASES = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875]
@@ -44,7 +47,17 @@ function bytesToBase64(bytes: Uint8Array): string {
  * canvas with a 1-bit transparent background and is disposed before the next one.
  */
 export async function encodeAnimatedGif(options: EncodeGifOptions): Promise<string> {
-  const { image, imageWidth, imageHeight, width, height, animation, speed, intensity } = options
+  const {
+    image,
+    imageWidth,
+    imageHeight,
+    width,
+    height,
+    animation,
+    speed,
+    intensity,
+    shiny = null
+  } = options
   const canvas = document.createElement('canvas')
 
   canvas.width = width
@@ -54,6 +67,7 @@ export async function encodeAnimatedGif(options: EncodeGifOptions): Promise<stri
 
   if (!context) throw new Error('Canvas 2D is not available.')
 
+  const loopDurationMs = getLoopDurationMs(animation, speed)
   const pixelCount = width * height
   const stride = Math.max(1, Math.ceil((pixelCount * SAMPLE_PHASES.length) / MAX_SAMPLE_PIXELS))
   const pixelsPerSample = Math.ceil(pixelCount / stride)
@@ -71,7 +85,9 @@ export async function encodeAnimatedGif(options: EncodeGifOptions): Promise<stri
       frameHeight: height,
       animation,
       phase,
-      intensity
+      intensity,
+      shiny,
+      shinyLoopDurationMs: loopDurationMs
     })
     const data = context.getImageData(0, 0, width, height).data
 
@@ -111,7 +127,9 @@ export async function encodeAnimatedGif(options: EncodeGifOptions): Promise<stri
       frameHeight: height,
       animation,
       phase: frameIndex / GIF_FRAME_COUNT,
-      intensity
+      intensity,
+      shiny,
+      shinyLoopDurationMs: loopDurationMs
     })
 
     const rgba = context.getImageData(0, 0, width, height).data

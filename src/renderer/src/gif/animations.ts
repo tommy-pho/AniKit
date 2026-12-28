@@ -1,3 +1,5 @@
+import { drawShinyEffect, type ShinyEffect } from './effects'
+
 export type GifAnimation = 'float' | 'bounce' | 'spin' | 'pulse' | 'shake'
 export type GifIntensity = 'small' | 'medium' | 'large'
 export type GifMaxDimension = 256 | 512 | 1024 | null
@@ -182,12 +184,15 @@ export interface DrawAnimationFrameOptions {
   animation: GifAnimation
   phase: number
   intensity: GifIntensity
+  shiny?: ShinyEffect | null
+  shinyLoopDurationMs?: number
 }
 
 /**
  * Draws one animation frame onto a transparent canvas at its exact output size.
- * Only the image is drawn: there is no background fill, so source transparency
- * (and the margins around the fitted image) stays transparent.
+ * There is no background fill, so source transparency (and the margins around
+ * the fitted image) stays transparent. An optional shiny overlay is applied to
+ * the drawn image layer before the frame is used for preview or encoding.
  */
 export function drawAnimationFrame(options: DrawAnimationFrameOptions): void {
   const {
@@ -199,7 +204,9 @@ export function drawAnimationFrame(options: DrawAnimationFrameOptions): void {
     frameHeight,
     animation,
     phase,
-    intensity
+    intensity,
+    shiny = null,
+    shinyLoopDurationMs
   } = options
   const motion = getAnimationMotion(animation, phase, intensity, frameWidth, frameHeight)
   const fit =
@@ -219,4 +226,15 @@ export function drawAnimationFrame(options: DrawAnimationFrameOptions): void {
   context.rotate(motion.rotation)
   context.drawImage(image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight)
   context.restore()
+
+  if (shiny !== null && shinyLoopDurationMs !== undefined && shinyLoopDurationMs > 0) {
+    drawShinyEffect({
+      context,
+      frameWidth,
+      frameHeight,
+      effect: shiny,
+      progress: phase,
+      loopDurationMs: shinyLoopDurationMs
+    })
+  }
 }

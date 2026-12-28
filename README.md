@@ -58,6 +58,7 @@ It is aimed at people who write AniList-flavoured markdown, reuse quotes, “ban
 - Output size: Match source (long side up to 2048 px) or Max 256 / 512 / 1024 (shrinks only, never upscales).
 - Live animation preview on a checkerboard.
 - Export a looping (infinite) transparent GIF at the chosen canvas size. Each GIF uses 24 frames.
+- **Shiny effect** section (local to the GIF Maker view): Off, Sheen, Rainbow, or Both (default). Both layers a moving white gloss band over a pink-leaning rainbow tint; Sheen and Rainbow can be used separately. Controls cover sheen speed (0.25×–2×), effect intensity (0–1), rainbow hue cycle (1–10 s), Diagonal/Horizontal direction, and a row of token swatches plus a custom base color (Full rainbow widens the hue spread). The effect is applied identically in the live preview and exported frames, is loop-aligned for seamless playback, and is composited with blending so transparent margins and source detail survive. Shiny settings are not saved.
 
 ### Backup and restore
 

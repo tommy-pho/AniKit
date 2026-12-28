@@ -20,6 +20,27 @@ import {
   type GifMaxDimension
 } from '../gif/animations'
 import { encodeAnimatedGif } from '../gif/encodeGif'
+import {
+  SHINY_COLOR_PRESETS,
+  SHINY_DEFAULT_HUE_SPREAD,
+  SHINY_DIRECTION_OPTIONS,
+  SHINY_EFFECT_DEFAULTS,
+  SHINY_HUE_CYCLE_MAX,
+  SHINY_HUE_CYCLE_MIN,
+  SHINY_HUE_CYCLE_STEP,
+  SHINY_INTENSITY_MAX,
+  SHINY_INTENSITY_MIN,
+  SHINY_INTENSITY_STEP,
+  SHINY_MODE_OPTIONS,
+  SHINY_SPEED_MAX,
+  SHINY_SPEED_MIN,
+  SHINY_SPEED_STEP,
+  hexToHue,
+  hueToHex,
+  type ResolvedShinyEffect,
+  type ShinyColorPreset,
+  type ShinyModeSelection
+} from '../gif/effects'
 import Button from './Button'
 import './GifMakerView.css'
 
@@ -67,6 +88,8 @@ function GifMakerView(): React.JSX.Element {
   const [speed, setSpeed] = useState(GIF_DEFAULT_SPEED)
   const [intensity, setIntensity] = useState<GifIntensity>(GIF_DEFAULT_INTENSITY)
   const [maxDimension, setMaxDimension] = useState<GifMaxDimension>(GIF_DEFAULT_MAX_DIMENSION)
+  const [shinyEnabled, setShinyEnabled] = useState(true)
+  const [shiny, setShiny] = useState<ResolvedShinyEffect>(SHINY_EFFECT_DEFAULTS)
   const [uploading, setUploading] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(null)
@@ -79,6 +102,10 @@ function GifMakerView(): React.JSX.Element {
   const outputWidth = output?.width ?? 0
   const outputHeight = output?.height ?? 0
   const outputTooLarge = output !== null && outputWidth * outputHeight > GIF_MAX_OUTPUT_PIXELS
+  const shinyEffect = shinyEnabled ? shiny : null
+  const shinyModeSelection: ShinyModeSelection = shinyEnabled ? shiny.mode : 'off'
+  const rainbowActive = shinyEnabled && (shiny.mode === 'rainbow' || shiny.mode === 'both')
+  const customColorValue = hueToHex(shiny.baseHue)
 
   useEffect(() => {
     const canvas = previewCanvasRef.current
@@ -108,7 +135,9 @@ function GifMakerView(): React.JSX.Element {
         frameHeight: output.height,
         animation,
         phase,
-        intensity
+        intensity,
+        shiny: shinyEffect,
+        shinyLoopDurationMs: loopMs
       })
 
       frameId = window.requestAnimationFrame(renderPreview)
@@ -117,7 +146,25 @@ function GifMakerView(): React.JSX.Element {
     frameId = window.requestAnimationFrame(renderPreview)
 
     return () => window.cancelAnimationFrame(frameId)
-  }, [source, output, animation, speed, intensity])
+  }, [source, output, animation, speed, intensity, shinyEffect])
+
+  const updateShiny = (patch: Partial<ResolvedShinyEffect>): void => {
+    setShiny((current) => ({ ...current, ...patch }))
+  }
+
+  const handleShinyModeChange = (mode: ShinyModeSelection): void => {
+    if (mode === 'off') {
+      setShinyEnabled(false)
+      return
+    }
+
+    setShinyEnabled(true)
+    updateShiny({ mode })
+  }
+
+  const handleShinyPreset = (preset: ShinyColorPreset): void => {
+    updateShiny({ baseHue: preset.baseHue, hueSpread: preset.hueSpread })
+  }
 
   const handleUpload = async (): Promise<void> => {
     if (uploading || exporting) return
@@ -185,7 +232,8 @@ function GifMakerView(): React.JSX.Element {
         height: output.height,
         animation,
         speed,
-        intensity
+        intensity,
+        shiny: shinyEffect
       })
       const result = await window.api.exportGif(dataUrl)
 
@@ -387,6 +435,194 @@ function GifMakerView(): React.JSX.Element {
               )}
             </div>
           )}
+        </div>
+      </section>
+
+      <section
+        className="gif-maker__controls gif-maker__shiny-controls"
+        aria-labelledby="gif-shiny-title"
+      >
+        <div className="gif-maker__shiny-heading">
+          <h3 id="gif-shiny-title" className="gif-maker__section-title">
+            Shiny effect
+          </h3>
+          <p className="gif-maker__hint">
+            A glossy moving sheen and a pink-leaning rainbow tint, applied to the preview and
+            exported GIF.
+          </p>
+        </div>
+
+        <div className="gif-maker__control-grid">
+          <div className="gif-maker__control-group">
+            <h3 className="gif-maker__group-title">Mode</h3>
+            <div className="gif-maker__options" role="group" aria-label="Shiny mode">
+              {SHINY_MODE_OPTIONS.map((option) => {
+                const isActive = shinyModeSelection === option.value
+
+                return (
+                  <Button
+                    key={option.value}
+                    variant={isActive ? 'primary' : 'ghost'}
+                    size="sm"
+                    aria-pressed={isActive}
+                    disabled={exporting}
+                    onClick={() => handleShinyModeChange(option.value)}
+                  >
+                    {option.label}
+                  </Button>
+                )
+              })}
+            </div>
+            <p className="gif-maker__hint">
+              Sheen adds a moving gloss band; Rainbow adds a tint; Both layers them.
+            </p>
+          </div>
+
+          <div className="gif-maker__control-group">
+            <h3 className="gif-maker__group-title">Direction</h3>
+            <div className="gif-maker__options" role="group" aria-label="Shiny direction">
+              {SHINY_DIRECTION_OPTIONS.map((option) => {
+                const isActive = shiny.direction === option.value
+
+                return (
+                  <Button
+                    key={option.value}
+                    variant={isActive ? 'primary' : 'ghost'}
+                    size="sm"
+                    aria-pressed={isActive}
+                    disabled={exporting}
+                    onClick={() => updateShiny({ direction: option.value })}
+                  >
+                    {option.label}
+                  </Button>
+                )
+              })}
+            </div>
+            <p className="gif-maker__hint">Direction of the sheen sweep and rainbow gradient.</p>
+          </div>
+
+          <div className="gif-maker__control-group">
+            <h3 className="gif-maker__group-title">Speed</h3>
+            <div className="gif-maker__speed-row">
+              <input
+                id="gif-shiny-speed"
+                className="gif-maker__speed-input"
+                type="range"
+                min={SHINY_SPEED_MIN}
+                max={SHINY_SPEED_MAX}
+                step={SHINY_SPEED_STEP}
+                value={shiny.speed}
+                disabled={exporting}
+                aria-label="Shiny speed"
+                onChange={(event) => updateShiny({ speed: Number(event.target.value) })}
+              />
+              <output htmlFor="gif-shiny-speed" className="gif-maker__speed-value">
+                {shiny.speed}×
+              </output>
+            </div>
+            <p className="gif-maker__hint">Speed of the shiny sheen; default is 1×.</p>
+          </div>
+
+          <div className="gif-maker__control-group">
+            <h3 className="gif-maker__group-title">Intensity</h3>
+            <div className="gif-maker__speed-row">
+              <input
+                id="gif-shiny-intensity"
+                className="gif-maker__speed-input"
+                type="range"
+                min={SHINY_INTENSITY_MIN}
+                max={SHINY_INTENSITY_MAX}
+                step={SHINY_INTENSITY_STEP}
+                value={shiny.intensity}
+                disabled={exporting}
+                aria-label="Shiny intensity"
+                onChange={(event) => updateShiny({ intensity: Number(event.target.value) })}
+              />
+              <output htmlFor="gif-shiny-intensity" className="gif-maker__speed-value">
+                {shiny.intensity.toFixed(2)}
+              </output>
+            </div>
+            <p className="gif-maker__hint">
+              Strength of the sheen and rainbow tint; 0.60 by default.
+            </p>
+          </div>
+
+          <div className="gif-maker__control-group">
+            <h3 className="gif-maker__group-title">Rainbow hue cycle</h3>
+            <div className="gif-maker__speed-row">
+              <input
+                id="gif-shiny-hue-cycle"
+                className="gif-maker__speed-input"
+                type="range"
+                min={SHINY_HUE_CYCLE_MIN}
+                max={SHINY_HUE_CYCLE_MAX}
+                step={SHINY_HUE_CYCLE_STEP}
+                value={shiny.hueCycle}
+                disabled={exporting || !rainbowActive}
+                aria-label="Rainbow hue cycle"
+                onChange={(event) => updateShiny({ hueCycle: Number(event.target.value) })}
+              />
+              <output htmlFor="gif-shiny-hue-cycle" className="gif-maker__speed-value">
+                {shiny.hueCycle}s
+              </output>
+            </div>
+            <p className="gif-maker__hint">
+              Target seconds per rainbow turn; loop-aligned for seamless playback.
+            </p>
+          </div>
+
+          <div className="gif-maker__control-group">
+            <h3 className="gif-maker__group-title">Rainbow base color</h3>
+            <div className="gif-maker__color-picker">
+              <div className="gif-maker__swatches" role="group" aria-label="Rainbow base color">
+                {SHINY_COLOR_PRESETS.map((preset) => {
+                  const isActive =
+                    shiny.baseHue === preset.baseHue && shiny.hueSpread === preset.hueSpread
+
+                  return (
+                    <Button
+                      key={preset.id}
+                      variant={isActive ? 'primary' : 'secondary'}
+                      size="sm"
+                      className="gif-maker__swatch"
+                      aria-label={`${preset.label} rainbow base color`}
+                      aria-pressed={isActive}
+                      title={preset.label}
+                      disabled={exporting}
+                      onClick={() => handleShinyPreset(preset)}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`gif-maker__swatch-dot gif-maker__swatch-dot--${preset.id}`}
+                      />
+                    </Button>
+                  )
+                })}
+              </div>
+              <label className="gif-maker__custom-color" htmlFor="gif-shiny-custom-color">
+                <span>Custom</span>
+                <input
+                  id="gif-shiny-custom-color"
+                  type="color"
+                  value={customColorValue}
+                  disabled={exporting}
+                  aria-label="Custom rainbow base color"
+                  onChange={(event) =>
+                    updateShiny({
+                      baseHue: hexToHue(event.target.value),
+                      hueSpread: SHINY_DEFAULT_HUE_SPREAD
+                    })
+                  }
+                />
+                <span className="gif-maker__custom-color-value">
+                  {customColorValue.toUpperCase()}
+                </span>
+              </label>
+            </div>
+            <p className="gif-maker__hint">
+              Pink/magenta by default; Full rainbow widens the hue spread.
+            </p>
+          </div>
         </div>
       </section>
     </section>
