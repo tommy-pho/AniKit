@@ -1,9 +1,25 @@
-import { app, shell, BrowserWindow, Menu, ipcMain } from 'electron'
+import { app, shell, BrowserWindow, Menu, ipcMain, dialog } from 'electron'
+import type { OpenDialogOptions, SaveDialogOptions } from 'electron'
 import { promises as fs } from 'fs'
-import { dirname, join } from 'path'
+import { dirname, extname, join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
+import {
+  createBackupDocument,
+  isCategory,
+  isContentBlock,
+  isLink,
+  MAX_BACKUP_BYTES,
+  parseBackup,
+  summarizeBackup
+} from './backupSchema'
 import { BLOCK_CATEGORIES, type ContentBlock } from '../renderer/src/types/block'
+import type {
+  BackupData,
+  BackupExportResult,
+  BackupImportResult,
+  BackupPrepareResult
+} from '../renderer/src/types/backup'
 import type { Category } from '../renderer/src/types/category'
 import { CATEGORY_METADATA } from '../renderer/src/types/categories'
 import type { Link } from '../renderer/src/types/link'
@@ -15,6 +31,10 @@ const CATEGORIES_READ_CHANNEL = 'categories:read'
 const CATEGORIES_WRITE_CHANNEL = 'categories:write'
 const LINKS_READ_CHANNEL = 'links:read'
 const LINKS_WRITE_CHANNEL = 'links:write'
+const BACKUP_EXPORT_CHANNEL = 'backup:export'
+const BACKUP_PREPARE_CHANNEL = 'backup:prepare-import'
+const BACKUP_IMPORT_CHANNEL = 'backup:import'
+const BACKUP_CANCEL_CHANNEL = 'backup:cancel-import'
 
 // Existing dev profiles keep the previous seed until the JSON file (and legacy
 // "anikit.blocks" localStorage key, if present) is cleared. Seeding never rewrites existing blocks.
@@ -36,51 +56,6 @@ interface StoreFile {
   blocks: ContentBlock[]
   categories: Category[]
   links: Link[]
-}
-
-function isContentBlock(value: unknown): value is ContentBlock {
-  if (typeof value !== 'object' || value === null) return false
-
-  const candidate = value as Record<string, unknown>
-
-  return (
-    typeof candidate.id === 'string' &&
-    typeof candidate.title === 'string' &&
-    typeof candidate.category === 'string' &&
-    typeof candidate.body === 'string' &&
-    Array.isArray(candidate.tags) &&
-    candidate.tags.every((tag) => typeof tag === 'string') &&
-    typeof candidate.createdAt === 'string' &&
-    typeof candidate.updatedAt === 'string'
-  )
-}
-
-function isCategory(value: unknown): value is Category {
-  if (typeof value !== 'object' || value === null) return false
-
-  const candidate = value as Record<string, unknown>
-
-  return (
-    typeof candidate.id === 'string' &&
-    typeof candidate.key === 'string' &&
-    typeof candidate.label === 'string' &&
-    typeof candidate.description === 'string' &&
-    typeof candidate.accent === 'string'
-  )
-}
-
-function isLink(value: unknown): value is Link {
-  if (typeof value !== 'object' || value === null) return false
-
-  const candidate = value as Record<string, unknown>
-
-  return (
-    typeof candidate.id === 'string' &&
-    typeof candidate.name === 'string' &&
-    typeof candidate.url === 'string' &&
-    typeof candidate.createdAt === 'string' &&
-    typeof candidate.updatedAt === 'string'
-  )
 }
 
 function createDefaultCategories(): Category[] {
@@ -134,7 +109,29 @@ function createSeedBlocks(): ContentBlock[] {
 async function writeStore(store: StoreFile): Promise<void> {
   const filePath = getBlocksFilePath()
   await fs.mkdir(dirname(filePath), { recursive: true })
-  await fs.writeFile(filePath, `${JSON.stringify(store, null, 2)}\n`, 'utf8')
+
+  // Prefer replacing the store from a unique temp file. Windows can briefly refuse
+  // to replace a file another handle owns, so fall back to an in-place write then.
+  const serialized = `${JSON.stringify(store, null, 2)}\n`
+  const tempPath = `${filePath}.${crypto.randomUUID()}.tmp`
+
+  try {
+    await fs.writeFile(tempPath, serialized, 'utf8')
+
+    try {
+      await fs.rename(tempPath, filePath)
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+
+      if (code !== 'EPERM' && code !== 'EACCES' && code !== 'EBUSY' && code !== 'EEXIST') {
+        throw error
+      }
+
+      await fs.writeFile(filePath, serialized, 'utf8')
+    }
+  } finally {
+    await fs.rm(tempPath, { force: true }).catch(() => undefined)
+  }
 }
 
 async function readStore(legacyRaw: unknown): Promise<StoreFile> {
@@ -259,6 +256,179 @@ function registerStorageHandlers(): void {
   })
 }
 
+function formatBackupDateStamp(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+
+  return `${date.getFullYear()}-${month}-${day}`
+}
+
+function getBackupDefaultPath(): string {
+  const fileName = `anikit-backup-${formatBackupDateStamp(new Date())}.json`
+
+  try {
+    return join(app.getPath('documents'), fileName)
+  } catch (error) {
+    console.warn('[backup] Could not resolve the documents folder.', error)
+    return fileName
+  }
+}
+
+interface PendingImport {
+  token: string
+  data: BackupData
+  filePath: string
+}
+
+let pendingImport: PendingImport | null = null
+
+function registerBackupHandlers(): void {
+  ipcMain.handle(BACKUP_EXPORT_CHANNEL, async (event): Promise<BackupExportResult> => {
+    try {
+      const options: SaveDialogOptions = {
+        title: 'Export AniKit backup',
+        defaultPath: getBackupDefaultPath(),
+        filters: [{ name: 'AniKit backup', extensions: ['json'] }],
+        properties: ['createDirectory', 'showOverwriteConfirmation']
+      }
+      const owner = BrowserWindow.fromWebContents(event.sender)
+      const selection = owner
+        ? await dialog.showSaveDialog(owner, options)
+        : await dialog.showSaveDialog(options)
+
+      if (selection.canceled || !selection.filePath) return { status: 'canceled' }
+
+      const filePath =
+        extname(selection.filePath) === '' ? `${selection.filePath}.json` : selection.filePath
+      const store = await readStore(undefined)
+      const data = {
+        blocks: store.blocks,
+        categories: store.categories,
+        links: store.links
+      }
+      const document = createBackupDocument(data, app.getVersion())
+
+      await fs.writeFile(filePath, `${JSON.stringify(document, null, 2)}\n`, 'utf8')
+
+      return { status: 'exported', filePath, summary: summarizeBackup(data) }
+    } catch (error) {
+      console.error('[backup] Could not export backup.', error)
+      return { status: 'error', message: 'The backup file could not be written.' }
+    }
+  })
+
+  ipcMain.handle(BACKUP_PREPARE_CHANNEL, async (event): Promise<BackupPrepareResult> => {
+    pendingImport = null
+
+    try {
+      const options: OpenDialogOptions = {
+        title: 'Import AniKit backup',
+        filters: [{ name: 'AniKit backup', extensions: ['json'] }],
+        properties: ['openFile']
+      }
+      const owner = BrowserWindow.fromWebContents(event.sender)
+      const selection = owner
+        ? await dialog.showOpenDialog(owner, options)
+        : await dialog.showOpenDialog(options)
+
+      if (selection.canceled || selection.filePaths.length === 0) return { status: 'canceled' }
+
+      const filePath = selection.filePaths[0]
+      let fileSize: number
+
+      try {
+        const stats = await fs.stat(filePath)
+
+        if (!stats.isFile()) {
+          return { status: 'error', message: 'The selected file could not be read.' }
+        }
+
+        fileSize = stats.size
+      } catch {
+        return { status: 'error', message: 'The selected file could not be read.' }
+      }
+
+      if (fileSize > MAX_BACKUP_BYTES) {
+        return {
+          status: 'error',
+          message: 'The selected file is too large to be an AniKit backup.'
+        }
+      }
+
+      let raw: string
+
+      try {
+        raw = await fs.readFile(filePath, 'utf8')
+      } catch {
+        return { status: 'error', message: 'The selected file could not be read.' }
+      }
+
+      const parsed = parseBackup(raw)
+
+      if (!parsed.ok) return { status: 'error', message: parsed.message }
+
+      const current = await readStore(undefined)
+      const token = crypto.randomUUID()
+
+      pendingImport = { token, data: parsed.data, filePath }
+
+      return {
+        status: 'ready',
+        token,
+        filePath,
+        backup: summarizeBackup(parsed.data),
+        replace: summarizeBackup({
+          blocks: current.blocks,
+          categories: current.categories,
+          links: current.links
+        })
+      }
+    } catch (error) {
+      console.error('[backup] Could not read backup file.', error)
+      return {
+        status: 'error',
+        message: 'The backup file could not be read.'
+      }
+    }
+  })
+
+  ipcMain.handle(
+    BACKUP_IMPORT_CHANNEL,
+    async (_event, token: unknown): Promise<BackupImportResult> => {
+      const pending = pendingImport
+
+      if (typeof token !== 'string' || pending === null || pending.token !== token) {
+        return {
+          status: 'error',
+          message: 'The backup selection is no longer available. Choose the backup file again.'
+        }
+      }
+
+      try {
+        // Single validated replace: the whole store is written once from the parsed backup.
+        await writeStore(pending.data)
+        pendingImport = null
+
+        return { status: 'imported', summary: summarizeBackup(pending.data) }
+      } catch (error) {
+        console.error('[backup] Could not import backup.', error)
+        pendingImport = null
+        return {
+          status: 'error',
+          message:
+            'The backup could not be imported. Check that the library file is writable, then try again.'
+        }
+      }
+    }
+  )
+
+  ipcMain.handle(BACKUP_CANCEL_CHANNEL, (_event, token: unknown) => {
+    if (typeof token === 'string' && pendingImport?.token === token) {
+      pendingImport = null
+    }
+  })
+}
+
 function createWindow(): void {
   Menu.setApplicationMenu(null)
 
@@ -300,6 +470,7 @@ function createWindow(): void {
 // Some APIs can only be used after this event occurs.
 app.whenReady().then(() => {
   registerStorageHandlers()
+  registerBackupHandlers()
 
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.electron')

@@ -1,4 +1,9 @@
 import { ElectronAPI } from '@electron-toolkit/preload'
+import type {
+  BackupExportResult,
+  BackupImportResult,
+  BackupPrepareResult
+} from '../renderer/src/types/backup'
 import type { ContentBlock } from '../renderer/src/types/block'
 import type { Category } from '../renderer/src/types/category'
 import type { Link } from '../renderer/src/types/link'
@@ -10,6 +15,10 @@ export interface AnikitApi {
   writeCategories: (categories: Category[]) => Promise<void>
   readLinks: () => Promise<Link[]>
   writeLinks: (links: Link[]) => Promise<void>
+  exportBackup: () => Promise<BackupExportResult>
+  prepareImport: () => Promise<BackupPrepareResult>
+  importBackup: (token: string) => Promise<BackupImportResult>
+  cancelImport: (token: string) => Promise<void>
 }
 
 declare global {

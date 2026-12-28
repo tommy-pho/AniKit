@@ -5,11 +5,41 @@ import BlockEditor from './components/BlockEditor'
 import BlockGrid from './components/BlockGrid'
 import Button from './components/Button'
 import CategoryFilter, { type CategoryFilterValue } from './components/CategoryFilter'
+import type { BackupSummary } from './types/backup'
 import type { ContentBlock } from './types/block'
 
 const NAV_ITEMS = ['Library', 'Categories', 'Dividers', 'GIF Maker', 'Settings'] as const
 type NavItem = (typeof NAV_ITEMS)[number]
 type EditorTarget = { mode: 'create' } | { mode: 'edit'; block: ContentBlock } | null
+type BackupBusy = 'export' | 'prepare-import' | 'confirm-import' | null
+
+interface PendingImport {
+  token: string
+  fileName: string
+  backup: BackupSummary
+  replace: BackupSummary
+}
+
+interface BackupNotice {
+  kind: 'success' | 'error'
+  text: string
+}
+
+function formatCount(count: number, singular: string, plural: string): string {
+  return `${count} ${count === 1 ? singular : plural}`
+}
+
+function formatSummary(summary: BackupSummary): string {
+  const blocks = formatCount(summary.blocks, 'block', 'blocks')
+  const categories = formatCount(summary.categories, 'category', 'categories')
+  const links = formatCount(summary.links, 'link', 'links')
+
+  return `${blocks}, ${categories} and ${links}`
+}
+
+function getFileName(filePath: string): string {
+  return filePath.split(/[\\/]/).pop() || filePath
+}
 
 function App(): React.JSX.Element {
   const [activeSection, setActiveSection] = useState<NavItem>('Library')
@@ -17,12 +47,111 @@ function App(): React.JSX.Element {
   const [searchQuery, setSearchQuery] = useState('')
   const [editorTarget, setEditorTarget] = useState<EditorTarget>(null)
   const [libraryRevision, setLibraryRevision] = useState(0)
+  const [filterRevision, setFilterRevision] = useState(0)
+  const [backupBusy, setBackupBusy] = useState<BackupBusy>(null)
+  const [backupNotice, setBackupNotice] = useState<BackupNotice | null>(null)
+  const [pendingImport, setPendingImport] = useState<PendingImport | null>(null)
 
   const openCreateEditor = (): void => setEditorTarget({ mode: 'create' })
   const openEditEditor = (block: ContentBlock): void => setEditorTarget({ mode: 'edit', block })
   const closeEditor = (): void => setEditorTarget(null)
   const refreshLibrary = (): void => setLibraryRevision((revision) => revision + 1)
   const defaultEditorCategory = activeCategory === 'all' ? 'other' : activeCategory
+  const hasPendingImport = pendingImport !== null
+  const exportLoading = backupBusy === 'export'
+  const importLoading = backupBusy === 'prepare-import'
+  const confirmLoading = backupBusy === 'confirm-import'
+
+  const handleExportBackup = async (): Promise<void> => {
+    if (backupBusy !== null || hasPendingImport) return
+
+    setBackupNotice(null)
+    setBackupBusy('export')
+
+    try {
+      const result = await window.api.exportBackup()
+
+      if (result.status === 'exported') {
+        setBackupNotice({ kind: 'success', text: 'Backup exported' })
+      } else if (result.status === 'error') {
+        setBackupNotice({ kind: 'error', text: `Export failed: ${result.message}` })
+      }
+    } catch (error) {
+      console.error('[backup] Could not export backup.', error)
+      setBackupNotice({ kind: 'error', text: 'Export failed. Please try again.' })
+    } finally {
+      setBackupBusy(null)
+    }
+  }
+
+  const handleChooseImport = async (): Promise<void> => {
+    if (backupBusy !== null || hasPendingImport) return
+
+    setBackupNotice(null)
+    setBackupBusy('prepare-import')
+
+    try {
+      const result = await window.api.prepareImport()
+
+      if (result.status === 'ready') {
+        setPendingImport({
+          token: result.token,
+          fileName: getFileName(result.filePath),
+          backup: result.backup,
+          replace: result.replace
+        })
+      } else if (result.status === 'error') {
+        setBackupNotice({ kind: 'error', text: `Import failed: ${result.message}` })
+      }
+    } catch (error) {
+      console.error('[backup] Could not read backup file.', error)
+      setBackupNotice({ kind: 'error', text: 'Import failed. Please try again.' })
+    } finally {
+      setBackupBusy(null)
+    }
+  }
+
+  const handleCancelImport = (): void => {
+    if (pendingImport === null || backupBusy !== null) return
+
+    const token = pendingImport.token
+    setPendingImport(null)
+
+    void window.api.cancelImport(token).catch((error) => {
+      console.error('[backup] Could not discard the pending import.', error)
+    })
+  }
+
+  const handleConfirmImport = async (): Promise<void> => {
+    if (pendingImport === null || backupBusy !== null) return
+
+    const token = pendingImport.token
+    setBackupNotice(null)
+    setBackupBusy('confirm-import')
+
+    try {
+      const result = await window.api.importBackup(token)
+
+      setPendingImport(null)
+
+      if (result.status === 'imported') {
+        setEditorTarget(null)
+        setActiveCategory('all')
+        setSearchQuery('')
+        setLibraryRevision((revision) => revision + 1)
+        setFilterRevision((revision) => revision + 1)
+        setBackupNotice({ kind: 'success', text: 'Backup imported' })
+      } else {
+        setBackupNotice({ kind: 'error', text: `Import failed: ${result.message}` })
+      }
+    } catch (error) {
+      console.error('[backup] Could not import backup.', error)
+      setPendingImport(null)
+      setBackupNotice({ kind: 'error', text: 'Import failed. Please try again.' })
+    } finally {
+      setBackupBusy(null)
+    }
+  }
 
   return (
     <div className="app-shell">
@@ -64,11 +193,79 @@ function App(): React.JSX.Element {
                 <h2 id="library-title" className="library-view__title">
                   Library
                 </h2>
-                <Button variant="primary" size="sm" onClick={openCreateEditor}>
-                  New block
-                </Button>
+                <div className="library-view__actions">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void handleExportBackup()}
+                    loading={exportLoading}
+                    disabled={hasPendingImport || (backupBusy !== null && !exportLoading)}
+                  >
+                    Export backup
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void handleChooseImport()}
+                    loading={importLoading}
+                    disabled={hasPendingImport || (backupBusy !== null && !importLoading)}
+                  >
+                    Import backup
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={openCreateEditor}
+                    disabled={backupBusy !== null || hasPendingImport}
+                  >
+                    New block
+                  </Button>
+                </div>
               </div>
-              <CategoryFilter activeCategory={activeCategory} onSelect={setActiveCategory} />
+
+              {pendingImport && (
+                <div className="library-backup-confirm" role="group" aria-label="Confirm import">
+                  <p className="library-backup-confirm__text">
+                    Importing {pendingImport.fileName} will replace the current{' '}
+                    {formatSummary(pendingImport.replace)} with{' '}
+                    {formatSummary(pendingImport.backup)}.
+                  </p>
+                  <div className="library-backup-confirm__actions">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleCancelImport}
+                      disabled={backupBusy !== null}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => void handleConfirmImport()}
+                      loading={confirmLoading}
+                      disabled={backupBusy !== null && !confirmLoading}
+                    >
+                      Replace library
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {backupNotice && (
+                <p
+                  className={`library-view__notice library-view__notice--${backupNotice.kind}`}
+                  role={backupNotice.kind === 'error' ? 'alert' : 'status'}
+                >
+                  {backupNotice.text}
+                </p>
+              )}
+
+              <CategoryFilter
+                key={filterRevision}
+                activeCategory={activeCategory}
+                onSelect={setActiveCategory}
+              />
               <input
                 id="library-search"
                 className="library-search"

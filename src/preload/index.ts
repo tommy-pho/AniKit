@@ -1,5 +1,10 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
+import type {
+  BackupExportResult,
+  BackupImportResult,
+  BackupPrepareResult
+} from '../renderer/src/types/backup'
 import type { ContentBlock } from '../renderer/src/types/block'
 import type { Category } from '../renderer/src/types/category'
 import type { Link } from '../renderer/src/types/link'
@@ -10,6 +15,10 @@ const CATEGORIES_READ_CHANNEL = 'categories:read'
 const CATEGORIES_WRITE_CHANNEL = 'categories:write'
 const LINKS_READ_CHANNEL = 'links:read'
 const LINKS_WRITE_CHANNEL = 'links:write'
+const BACKUP_EXPORT_CHANNEL = 'backup:export'
+const BACKUP_PREPARE_CHANNEL = 'backup:prepare-import'
+const BACKUP_IMPORT_CHANNEL = 'backup:import'
+const BACKUP_CANCEL_CHANNEL = 'backup:cancel-import'
 const LEGACY_BLOCKS_STORAGE_KEY = 'anikit.blocks'
 
 function readLegacyBlocks(): string | null {
@@ -31,7 +40,12 @@ const api = {
     ipcRenderer.invoke(CATEGORIES_WRITE_CHANNEL, categories, readLegacyBlocks()),
   readLinks: (): Promise<Link[]> => ipcRenderer.invoke(LINKS_READ_CHANNEL, readLegacyBlocks()),
   writeLinks: (links: Link[]): Promise<void> =>
-    ipcRenderer.invoke(LINKS_WRITE_CHANNEL, links, readLegacyBlocks())
+    ipcRenderer.invoke(LINKS_WRITE_CHANNEL, links, readLegacyBlocks()),
+  exportBackup: (): Promise<BackupExportResult> => ipcRenderer.invoke(BACKUP_EXPORT_CHANNEL),
+  prepareImport: (): Promise<BackupPrepareResult> => ipcRenderer.invoke(BACKUP_PREPARE_CHANNEL),
+  importBackup: (token: string): Promise<BackupImportResult> =>
+    ipcRenderer.invoke(BACKUP_IMPORT_CHANNEL, token),
+  cancelImport: (token: string): Promise<void> => ipcRenderer.invoke(BACKUP_CANCEL_CHANNEL, token)
 }
 
 // Use `contextBridge` APIs to expose Electron APIs to
