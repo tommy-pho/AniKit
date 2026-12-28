@@ -16,6 +16,7 @@
   --text-muted: #64748b;
   --text-disabled: #94a3b8;
   --text-on-accent: #ffffff;
+  --brand-surface: #1e2730;
   --accent: #2563eb;
   --accent-hover: #1d4ed8;
   --accent-active: #1e40af;
@@ -50,6 +51,7 @@
   --sidebar-width: 220px;
   --placeholder-min-height: 180px;
   --button-lab-label-width: 4.5rem;
+  --brand-logo-height: 24px;
 
   /* Borders and radii */
   --border-width: 1px;

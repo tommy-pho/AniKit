@@ -1,4 +1,5 @@
 import './App.css'
+import brandLogo from './assets/anikit-logo-transparent.png'
 import Button, { type ButtonVariant } from './components/Button'
 
 const NAV_ITEMS = ['Library', 'Categories', 'Dividers', 'GIF Maker', 'Settings'] as const
@@ -67,7 +68,12 @@ function App(): React.JSX.Element {
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <h1 className="sidebar__brand">AniKit</h1>
+        <h1 className="sidebar__brand">
+          <span className="sidebar__brand-badge">
+            <img className="sidebar__brand-logo" src={brandLogo} alt="" draggable={false} />
+          </span>
+          <span>AniKit</span>
+        </h1>
         <nav aria-label="Primary">
           <ul className="sidebar__nav-list">
             {NAV_ITEMS.map((item) => (
