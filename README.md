@@ -27,7 +27,8 @@ It is aimed at people who write AniList-flavoured markdown, reuse quotes, “ban
 
 ### AniList markdown editor
 
-- Formatting toolbar for the Body field: Bold, Italic, Strikethrough, Spoiler, Center, Header, Quote, Link, Image, Image %, YouTube, and WebM. Buttons wrap or insert AniList-flavoured syntax around the current selection.
+- Formatting toolbar for the Body field: Bold, Italic, Strikethrough, Spoiler, Center, Header, Quote, Link, Image, Image %, YouTube, WebM, and an **Emoji** picker. Buttons wrap or insert AniList-flavoured syntax around the current selection; the picker inserts plain emoji characters at the cursor or replaces the selection. It supports search, nine categories, and recently used emojis.
+- Recently used emojis are remembered in renderer localStorage (`anikit.recentEmojis`, up to 24 newest-first entries); they are not part of the JSON library store.
 - Toggleable live preview (on by default) that renders `__bold__`, `_italic_`, `~~strikethrough~~`, `~!spoiler!~`, `~~~centered~~~`, headers, quotes, links, `imgNN%(url)`, `youtube(url)`, `webm(url)`, and safe raw HTML such as `<a>` and `<img>`.
 - The preview is sanitized: scripts, event-handler attributes, and `javascript:` URLs are removed from the preview only; the stored draft stays verbatim.
 - Spoilers stay hidden until hovered, clicked, or toggled with the keyboard. YouTube and WebM syntax render as safe link cards, not embedded players.

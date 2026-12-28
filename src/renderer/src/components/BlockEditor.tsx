@@ -7,6 +7,7 @@ import { resolve } from '../store/linkStore'
 import type { ContentBlock } from '../types/block'
 import type { Category } from '../types/category'
 import Button from './Button'
+import EmojiPicker from './EmojiPicker'
 import './BlockEditor.css'
 
 interface BlockEditorProps {
@@ -142,6 +143,21 @@ function BlockEditor({
       selectionEnd: result.edit.selectionEnd
     }
     updateField('body', result.edit.value)
+  }
+
+  const handleInsertEmoji = (emoji: string): void => {
+    const textarea = bodyRef.current
+
+    if (!textarea) return
+
+    const start = textarea.selectionStart
+    const end = textarea.selectionEnd
+    const value = textarea.value
+    const caret = start + emoji.length
+
+    pendingSelectionRef.current = { selectionStart: caret, selectionEnd: caret }
+    setError(null)
+    updateField('body', `${value.slice(0, start)}${emoji}${value.slice(end)}`)
   }
 
   const toggleSpoiler = (target: EventTarget | null): void => {
@@ -345,6 +361,7 @@ function BlockEditor({
                   {label}
                 </Button>
               ))}
+              <EmojiPicker disabled={busyAction !== null} onInsert={handleInsertEmoji} />
             </div>
             <div
               className={`block-editor__body-layout${
