@@ -6,6 +6,11 @@ import type {
 } from '../renderer/src/types/backup'
 import type { ContentBlock } from '../renderer/src/types/block'
 import type { Category } from '../renderer/src/types/category'
+import type {
+  CatboxPickResult,
+  CatboxUploadInput,
+  CatboxUploadResult
+} from '../renderer/src/types/catbox'
 import type { DividerExportResult } from '../renderer/src/types/divider'
 import type { GifExportResult, GifSourcePickResult } from '../renderer/src/types/gifMaker'
 import type { Link } from '../renderer/src/types/link'
@@ -24,6 +29,9 @@ export interface AnikitApi {
   exportDividerPng: (dataUrl: string) => Promise<DividerExportResult>
   pickGifSource: () => Promise<GifSourcePickResult>
   exportGif: (dataUrl: string) => Promise<GifExportResult>
+  pickCatboxFile: () => Promise<CatboxPickResult>
+  uploadCatboxFile: (input: CatboxUploadInput) => Promise<CatboxUploadResult>
+  getPathForFile: (file: File) => string
 }
 
 declare global {

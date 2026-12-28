@@ -35,6 +35,12 @@ It is aimed at people who write AniList-flavoured markdown, reuse quotes, “ban
 - Saving writes the raw AniList markdown body; rendered preview HTML is never written back to the block.
 - Remote HTTPS images in content are allowed by the Content-Security-Policy; remote scripts are not.
 
+### Catbox uploads
+
+- The **Upload to Catbox** button in the Body formatting toolbar opens a single upload panel. Drag and drop an image or GIF, or use **Choose file** to open the native image picker.
+- Uploads run in the main process and post anonymously to `https://catbox.moe/user/api.php` with `reqtype=fileupload` and `fileToUpload`; no account or userhash is required. Files over 200 MB and non-image files are rejected before any upload starts.
+- A successful response must be an `https://` URL. The panel shows it in a read-only field with **Copy URL**, **Insert as Markdown**, and **Insert as HTML** actions. Markdown insertion uses the existing AniList `img%(url)` syntax; HTML insertion uses `<img src="url" width="50%">`. Both insert at the Body cursor or replace the current selection and leave the caret after the inserted markup.
+
 ### Dividers
 
 - Line divider designer with width and height in pixels (default 1200 × 120; 64–4096 × 24–1024).

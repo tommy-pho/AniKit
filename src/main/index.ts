@@ -1,6 +1,6 @@
 import { app, shell, BrowserWindow, Menu, ipcMain, dialog } from 'electron'
 import type { OpenDialogOptions, SaveDialogOptions } from 'electron'
-import { promises as fs } from 'fs'
+import { openAsBlob, promises as fs } from 'fs'
 import { basename, dirname, extname, join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
@@ -21,6 +21,14 @@ import type {
   BackupPrepareResult
 } from '../renderer/src/types/backup'
 import type { Category } from '../renderer/src/types/category'
+import {
+  CATBOX_IMAGE_EXTENSIONS,
+  CATBOX_IMAGE_MIME_TYPES,
+  CATBOX_MAX_FILE_BYTES,
+  type CatboxFileInfo,
+  type CatboxPickResult,
+  type CatboxUploadResult
+} from '../renderer/src/types/catbox'
 import { CATEGORY_METADATA } from '../renderer/src/types/categories'
 import type { DividerExportResult } from '../renderer/src/types/divider'
 import type { GifExportResult, GifSourcePickResult } from '../renderer/src/types/gifMaker'
@@ -40,6 +48,8 @@ const BACKUP_CANCEL_CHANNEL = 'backup:cancel-import'
 const DIVIDER_EXPORT_CHANNEL = 'divider:export-png'
 const GIF_PICK_SOURCE_CHANNEL = 'gif:pick-source'
 const GIF_EXPORT_CHANNEL = 'gif:export'
+const CATBOX_PICK_FILE_CHANNEL = 'catbox:pick-file'
+const CATBOX_UPLOAD_CHANNEL = 'catbox:upload'
 
 // Existing dev profiles keep the previous seed until the JSON file (and legacy
 // "anikit.blocks" localStorage key, if present) is cleared. Seeding never rewrites existing blocks.
@@ -704,6 +714,165 @@ function registerGifHandlers(): void {
   })
 }
 
+const CATBOX_UPLOAD_URL = 'https://catbox.moe/user/api.php'
+const CATBOX_IMAGE_ONLY_MESSAGE = 'Only image files are supported.'
+const CATBOX_TOO_LARGE_MESSAGE =
+  'The selected file is too large. Catbox accepts files up to 200 MB.'
+const CATBOX_UNREADABLE_MESSAGE = 'The selected file could not be read.'
+
+type CatboxPathDescription = { ok: true; info: CatboxFileInfo } | { ok: false; message: string }
+
+async function describeCatboxPath(filePath: string): Promise<CatboxPathDescription> {
+  const mimeType = CATBOX_IMAGE_MIME_TYPES[extname(filePath).toLowerCase()]
+
+  if (mimeType === undefined) return { ok: false, message: CATBOX_IMAGE_ONLY_MESSAGE }
+
+  let stats: Awaited<ReturnType<typeof fs.stat>>
+
+  try {
+    stats = await fs.stat(filePath)
+  } catch {
+    return { ok: false, message: CATBOX_UNREADABLE_MESSAGE }
+  }
+
+  if (!stats.isFile()) return { ok: false, message: CATBOX_UNREADABLE_MESSAGE }
+  if (stats.size > CATBOX_MAX_FILE_BYTES) return { ok: false, message: CATBOX_TOO_LARGE_MESSAGE }
+
+  return {
+    ok: true,
+    info: {
+      fileName: basename(filePath),
+      size: stats.size,
+      mimeType,
+      input: { kind: 'path', filePath }
+    }
+  }
+}
+
+type CatboxUploadSource =
+  { ok: true; info: CatboxFileInfo; blob: Blob } | { ok: false; message: string }
+
+async function resolveCatboxUploadSource(input: unknown): Promise<CatboxUploadSource> {
+  if (typeof input !== 'object' || input === null) {
+    return { ok: false, message: CATBOX_UNREADABLE_MESSAGE }
+  }
+
+  const candidate = input as Record<string, unknown>
+
+  if (candidate.kind === 'path') {
+    if (typeof candidate.filePath !== 'string' || candidate.filePath.trim() === '') {
+      return { ok: false, message: CATBOX_UNREADABLE_MESSAGE }
+    }
+
+    const described = await describeCatboxPath(candidate.filePath)
+
+    if (!described.ok) return described
+
+    try {
+      const blob = await openAsBlob(candidate.filePath, { type: described.info.mimeType })
+      return { ok: true, info: described.info, blob }
+    } catch {
+      return { ok: false, message: CATBOX_UNREADABLE_MESSAGE }
+    }
+  }
+
+  if (candidate.kind === 'bytes') {
+    const rawBytes = candidate.bytes
+    const rawFileName = candidate.fileName
+
+    if (typeof rawFileName !== 'string' || rawFileName.trim() === '') {
+      return { ok: false, message: CATBOX_UNREADABLE_MESSAGE }
+    }
+    if (!(rawBytes instanceof Uint8Array)) {
+      return { ok: false, message: CATBOX_UNREADABLE_MESSAGE }
+    }
+
+    const fileName = basename(rawFileName)
+    const mimeType = CATBOX_IMAGE_MIME_TYPES[extname(fileName).toLowerCase()]
+
+    if (mimeType === undefined) return { ok: false, message: CATBOX_IMAGE_ONLY_MESSAGE }
+    if (rawBytes.byteLength > CATBOX_MAX_FILE_BYTES) {
+      return { ok: false, message: CATBOX_TOO_LARGE_MESSAGE }
+    }
+
+    const bytes = new Uint8Array(rawBytes)
+    const blob = new Blob([bytes], { type: mimeType })
+
+    return {
+      ok: true,
+      info: {
+        fileName,
+        size: bytes.byteLength,
+        mimeType,
+        input: { kind: 'bytes', fileName, bytes }
+      },
+      blob
+    }
+  }
+
+  return { ok: false, message: CATBOX_UNREADABLE_MESSAGE }
+}
+
+function registerCatboxHandlers(): void {
+  ipcMain.handle(CATBOX_PICK_FILE_CHANNEL, async (event): Promise<CatboxPickResult> => {
+    try {
+      const options: OpenDialogOptions = {
+        title: 'Choose an image for Catbox',
+        properties: ['openFile'],
+        filters: [{ name: 'Images', extensions: CATBOX_IMAGE_EXTENSIONS }]
+      }
+      const owner = BrowserWindow.fromWebContents(event.sender)
+      const selection = owner
+        ? await dialog.showOpenDialog(owner, options)
+        : await dialog.showOpenDialog(options)
+
+      if (selection.canceled || selection.filePaths.length === 0) return { status: 'canceled' }
+
+      const described = await describeCatboxPath(selection.filePaths[0])
+
+      if (!described.ok) return { status: 'error', message: described.message }
+
+      return { status: 'selected', ...described.info }
+    } catch (error) {
+      console.error('[catbox] Could not pick a file.', error)
+      return { status: 'error', message: 'The file picker could not be opened.' }
+    }
+  })
+
+  ipcMain.handle(
+    CATBOX_UPLOAD_CHANNEL,
+    async (_event, input: unknown): Promise<CatboxUploadResult> => {
+      try {
+        const source = await resolveCatboxUploadSource(input)
+
+        if (!source.ok) return { status: 'error', message: source.message }
+
+        const form = new FormData()
+        form.append('reqtype', 'fileupload')
+        form.append('fileToUpload', source.blob, source.info.fileName)
+
+        const response = await fetch(CATBOX_UPLOAD_URL, { method: 'POST', body: form })
+        const responseText = (await response.text()).trim()
+
+        if (!responseText.startsWith('https://')) {
+          return {
+            status: 'error',
+            message: responseText || `Catbox upload failed with HTTP ${response.status}.`
+          }
+        }
+
+        return { status: 'uploaded', url: responseText }
+      } catch (error) {
+        console.error('[catbox] Upload failed.', error)
+        return {
+          status: 'error',
+          message: 'Could not upload to Catbox. Check your connection and try again.'
+        }
+      }
+    }
+  )
+}
+
 function createWindow(): void {
   Menu.setApplicationMenu(null)
 
@@ -748,6 +917,7 @@ app.whenReady().then(() => {
   registerBackupHandlers()
   registerDividerHandlers()
   registerGifHandlers()
+  registerCatboxHandlers()
 
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.anikit.app')

@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import type {
   BackupExportResult,
@@ -7,6 +7,11 @@ import type {
 } from '../renderer/src/types/backup'
 import type { ContentBlock } from '../renderer/src/types/block'
 import type { Category } from '../renderer/src/types/category'
+import type {
+  CatboxPickResult,
+  CatboxUploadInput,
+  CatboxUploadResult
+} from '../renderer/src/types/catbox'
 import type { DividerExportResult } from '../renderer/src/types/divider'
 import type { GifExportResult, GifSourcePickResult } from '../renderer/src/types/gifMaker'
 import type { Link } from '../renderer/src/types/link'
@@ -24,6 +29,8 @@ const BACKUP_CANCEL_CHANNEL = 'backup:cancel-import'
 const DIVIDER_EXPORT_CHANNEL = 'divider:export-png'
 const GIF_PICK_SOURCE_CHANNEL = 'gif:pick-source'
 const GIF_EXPORT_CHANNEL = 'gif:export'
+const CATBOX_PICK_FILE_CHANNEL = 'catbox:pick-file'
+const CATBOX_UPLOAD_CHANNEL = 'catbox:upload'
 const LEGACY_BLOCKS_STORAGE_KEY = 'anikit.blocks'
 
 function readLegacyBlocks(): string | null {
@@ -55,7 +62,11 @@ const api = {
     ipcRenderer.invoke(DIVIDER_EXPORT_CHANNEL, dataUrl),
   pickGifSource: (): Promise<GifSourcePickResult> => ipcRenderer.invoke(GIF_PICK_SOURCE_CHANNEL),
   exportGif: (dataUrl: string): Promise<GifExportResult> =>
-    ipcRenderer.invoke(GIF_EXPORT_CHANNEL, dataUrl)
+    ipcRenderer.invoke(GIF_EXPORT_CHANNEL, dataUrl),
+  pickCatboxFile: (): Promise<CatboxPickResult> => ipcRenderer.invoke(CATBOX_PICK_FILE_CHANNEL),
+  uploadCatboxFile: (input: CatboxUploadInput): Promise<CatboxUploadResult> =>
+    ipcRenderer.invoke(CATBOX_UPLOAD_CHANNEL, input),
+  getPathForFile: (file: File): string => webUtils.getPathForFile(file)
 }
 
 // Use `contextBridge` APIs to expose Electron APIs to

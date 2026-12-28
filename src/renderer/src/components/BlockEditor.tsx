@@ -7,6 +7,7 @@ import { resolve } from '../store/linkStore'
 import type { ContentBlock } from '../types/block'
 import type { Category } from '../types/category'
 import Button from './Button'
+import CatboxUploadPanel from './CatboxUploadPanel'
 import EmojiPicker from './EmojiPicker'
 import './BlockEditor.css'
 
@@ -145,7 +146,7 @@ function BlockEditor({
     updateField('body', result.edit.value)
   }
 
-  const handleInsertEmoji = (emoji: string): void => {
+  const insertAtSelection = (text: string): void => {
     const textarea = bodyRef.current
 
     if (!textarea) return
@@ -153,12 +154,14 @@ function BlockEditor({
     const start = textarea.selectionStart
     const end = textarea.selectionEnd
     const value = textarea.value
-    const caret = start + emoji.length
+    const caret = start + text.length
 
     pendingSelectionRef.current = { selectionStart: caret, selectionEnd: caret }
     setError(null)
-    updateField('body', `${value.slice(0, start)}${emoji}${value.slice(end)}`)
+    updateField('body', `${value.slice(0, start)}${text}${value.slice(end)}`)
   }
+
+  const handleInsertEmoji = (emoji: string): void => insertAtSelection(emoji)
 
   const toggleSpoiler = (target: EventTarget | null): void => {
     if (!(target instanceof Element)) return
@@ -362,6 +365,7 @@ function BlockEditor({
                 </Button>
               ))}
               <EmojiPicker disabled={busyAction !== null} onInsert={handleInsertEmoji} />
+              <CatboxUploadPanel disabled={busyAction !== null} onInsert={insertAtSelection} />
             </div>
             <div
               className={`block-editor__body-layout${

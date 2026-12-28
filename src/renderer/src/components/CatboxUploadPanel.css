@@ -1,0 +1,177 @@
+.catbox-upload {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.catbox-upload__trigger[aria-expanded='true'] {
+  border-color: var(--accent-soft-active);
+  background-color: var(--accent-soft);
+  color: var(--accent-active);
+  box-shadow: var(--shadow-none);
+}
+
+.catbox-upload__trigger[aria-expanded='true']:hover:not(:disabled) {
+  border-color: var(--accent-soft-active);
+  background-color: var(--accent-soft-hover);
+  color: var(--accent-active);
+  box-shadow: var(--shadow-none);
+}
+
+.catbox-upload__popover {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  bottom: auto;
+  left: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  width: min(24rem, calc(100vw - 4rem));
+  max-height: min(28rem, calc(100vh - 23rem));
+  padding: var(--space-4);
+  overflow-y: auto;
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background-color: var(--surface-raised);
+  box-shadow: var(--shadow-control-md);
+  color: var(--text-default);
+}
+
+.catbox-upload__popover[data-align='right'] {
+  right: 0;
+  left: auto;
+}
+
+.catbox-upload__popover[data-vertical='above'] {
+  top: auto;
+  bottom: calc(100% + var(--space-2));
+}
+
+.catbox-upload__title {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+}
+
+.catbox-upload__hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-normal);
+}
+
+.catbox-upload__dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-3);
+  border: var(--border-width) dashed var(--border-default);
+  border-radius: var(--radius);
+  background-color: var(--surface-canvas);
+  text-align: center;
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast);
+}
+
+.catbox-upload__dropzone--active {
+  border-color: var(--accent);
+  background-color: var(--accent-soft);
+}
+
+.catbox-upload__dropzone[aria-disabled='true'] {
+  opacity: 0.65;
+}
+
+.catbox-upload__dropzone-text {
+  margin: 0;
+  color: var(--text-default);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+.catbox-upload__file {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius);
+  background-color: var(--surface-muted);
+}
+
+.catbox-upload__file-name {
+  color: var(--text-strong);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
+}
+
+.catbox-upload__file-size {
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-tight);
+}
+
+.catbox-upload__error {
+  margin: 0;
+  color: var(--feedback-error);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-normal);
+  overflow-wrap: anywhere;
+}
+
+.catbox-upload__status {
+  margin: 0;
+  color: var(--accent-active);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-normal);
+}
+
+.catbox-upload__success {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.catbox-upload__field-label {
+  color: var(--text-default);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+}
+
+.catbox-upload__url {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--control-height-sm);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius);
+  background-color: var(--surface-canvas);
+  color: var(--text-strong);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+.catbox-upload__url:focus-visible {
+  outline: var(--focus-ring-width) solid var(--accent);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.catbox-upload__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
