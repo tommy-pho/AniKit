@@ -9,6 +9,7 @@ import { resolve } from '../store/linkStore'
 import type { ContentBlock } from '../types/block'
 import { compactBlockStyle, resolveBlockStyle, type ResolvedBlockStyle } from '../types/blockStyle'
 import type { Category } from '../types/category'
+import { copyTextToClipboard } from '../utils/clipboard'
 import Button from './Button'
 import CatboxUploadPanel from './CatboxUploadPanel'
 import EmojiPicker from './EmojiPicker'
@@ -46,6 +47,9 @@ const FORMAT_BUTTONS: Array<{ action: MarkdownFormatAction; label: string }> = [
   { action: 'webm', label: 'WebM' }
 ]
 
+const COPY_ALL_FEEDBACK_MS = 1500
+const COPY_ALL_TOAST_MS = 4000
+
 function parseTags(tagsText: string): string[] {
   return tagsText
     .split(',')
@@ -69,12 +73,16 @@ function BlockEditor({
   const [busyAction, setBusyAction] = useState<BusyAction>(null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [copyAllCopied, setCopyAllCopied] = useState(false)
+  const [copyAllToast, setCopyAllToast] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [showPreview, setShowPreview] = useState(true)
   const [style, setStyle] = useState<ResolvedBlockStyle>(() => resolveBlockStyle(block?.style))
   const [availableFonts, setAvailableFonts] = useState<string[]>([])
   const [fontsLoading, setFontsLoading] = useState(true)
   const copyTimerRef = useRef<number | null>(null)
+  const copyAllTimerRef = useRef<number | null>(null)
+  const copyAllToastTimerRef = useRef<number | null>(null)
   const bodyRef = useRef<HTMLTextAreaElement>(null)
   const pendingSelectionRef = useRef<{ selectionStart: number; selectionEnd: number } | null>(null)
   const previewHtml = useMemo(() => renderAniListMarkdown(draft.body), [draft.body])
@@ -103,6 +111,10 @@ function BlockEditor({
   useEffect(() => {
     return () => {
       if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current)
+      if (copyAllTimerRef.current !== null) window.clearTimeout(copyAllTimerRef.current)
+      if (copyAllToastTimerRef.current !== null) {
+        window.clearTimeout(copyAllToastTimerRef.current)
+      }
     }
   }, [])
 
@@ -320,6 +332,55 @@ function BlockEditor({
     }
   }
 
+  const clearCopyAllFeedback = (): void => {
+    if (copyAllTimerRef.current !== null) {
+      window.clearTimeout(copyAllTimerRef.current)
+      copyAllTimerRef.current = null
+    }
+
+    setCopyAllCopied(false)
+  }
+
+  const clearCopyAllToast = (): void => {
+    if (copyAllToastTimerRef.current !== null) {
+      window.clearTimeout(copyAllToastTimerRef.current)
+      copyAllToastTimerRef.current = null
+    }
+
+    setCopyAllToast(null)
+  }
+
+  const handleCopyAll = async (): Promise<void> => {
+    if (busyAction !== null) return
+
+    clearCopyAllFeedback()
+    clearCopyAllToast()
+
+    try {
+      await copyTextToClipboard(draft.body)
+      setCopyAllCopied(true)
+      copyAllTimerRef.current = window.setTimeout(() => {
+        setCopyAllCopied(false)
+        copyAllTimerRef.current = null
+      }, COPY_ALL_FEEDBACK_MS)
+    } catch (copyAllError) {
+      console.error('[blockEditor] Could not copy raw block body.', copyAllError)
+      const clipboardBlocked =
+        copyAllError instanceof DOMException &&
+        (copyAllError.name === 'NotAllowedError' || copyAllError.name === 'SecurityError')
+
+      setCopyAllToast(
+        clipboardBlocked
+          ? 'Clipboard access was blocked. Check clipboard permissions and try again.'
+          : 'Could not copy the raw editor content. Try again.'
+      )
+      copyAllToastTimerRef.current = window.setTimeout(() => {
+        setCopyAllToast(null)
+        copyAllToastTimerRef.current = null
+      }, COPY_ALL_TOAST_MS)
+    }
+  }
+
   const hasDraftCategory = categories.some((category) => category.key === draft.category)
 
   return (
@@ -407,6 +468,38 @@ function BlockEditor({
               ))}
               <EmojiPicker disabled={busyAction !== null} onInsert={handleInsertEmoji} />
               <CatboxUploadPanel disabled={busyAction !== null} onInsert={insertAtSelection} />
+              <Button
+                variant="secondary"
+                size="sm"
+                className={`block-editor__copy-all${
+                  copyAllCopied ? ' block-editor__copy-all--copied' : ''
+                }`}
+                onClick={() => void handleCopyAll()}
+                disabled={busyAction !== null}
+              >
+                {copyAllCopied ? (
+                  <>
+                    <svg
+                      className="block-editor__copy-all-icon"
+                      viewBox="0 0 16 16"
+                      aria-hidden="true"
+                      focusable="false"
+                    >
+                      <path
+                        d="M3.25 8.25 6.5 11.5 12.75 4.75"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                    Copied!
+                  </>
+                ) : (
+                  'Copy All'
+                )}
+              </Button>
             </div>
             <FontControls
               value={style}
@@ -551,6 +644,11 @@ function BlockEditor({
             </Button>
           </div>
         </form>
+        {copyAllToast && (
+          <div className="block-editor__toast" role="alert">
+            {copyAllToast}
+          </div>
+        )}
       </section>
     </div>
   )
