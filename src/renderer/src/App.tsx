@@ -57,7 +57,7 @@ function App(): React.JSX.Element {
           </section>
         ) : (
           <section className="placeholder-panel" aria-label="Content area">
-            <p className="placeholder-panel__text">Select a section</p>
+            <p className="placeholder-panel__text">Coming soon</p>
           </section>
         )}
       </main>

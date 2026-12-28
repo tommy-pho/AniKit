@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { list, listByCategory } from '../store/blockStore'
+import type { ContentBlock } from '../types/block'
 import { CATEGORY_METADATA } from '../types/categories'
 import Button from './Button'
 import type { CategoryFilterValue } from './CategoryFilter'
@@ -83,14 +84,46 @@ function getBodyPreview(body: string): string {
 }
 
 function BlockGrid({ category }: BlockGridProps): React.JSX.Element {
+  const [blocks, setBlocks] = useState<ContentBlock[] | null>(null)
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null)
-  const blocks = category === 'all' ? list() : listByCategory(category)
+  const [showAddMessage, setShowAddMessage] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+
+    const loadBlocks = async (): Promise<void> => {
+      try {
+        const nextBlocks = category === 'all' ? await list() : await listByCategory(category)
+        if (!cancelled) setBlocks(nextBlocks)
+      } catch (error) {
+        console.error('[blockStore] Could not load blocks.', error)
+        if (!cancelled) setBlocks([])
+      }
+    }
+
+    void loadBlocks()
+
+    return () => {
+      cancelled = true
+    }
+  }, [category])
+
+  if (blocks === null) {
+    return <div className="block-grid" aria-busy="true" />
+  }
 
   if (blocks.length === 0) {
     return (
       <div className="block-grid-empty">
         <p className="block-grid-empty__text">No blocks yet</p>
-        <Button variant="secondary">Add block</Button>
+        <Button variant="secondary" onClick={() => setShowAddMessage(true)}>
+          Add block
+        </Button>
+        {showAddMessage && (
+          <p className="block-grid-empty__message" role="status">
+            Coming soon
+          </p>
+        )}
       </div>
     )
   }
