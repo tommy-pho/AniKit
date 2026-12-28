@@ -1,0 +1,23 @@
+@import './base.css';
+
+body {
+  background: #ffffff;
+  color: #1b1b1f;
+}
+
+#root {
+  padding: 24px;
+}
+
+h1 {
+  margin: 0 0 8px;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+p {
+  margin: 0;
+  color: #515c67;
+  line-height: 1.5;
+}
