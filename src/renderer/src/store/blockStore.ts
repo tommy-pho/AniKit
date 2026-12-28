@@ -27,6 +27,9 @@ export async function create(input: CreateBlockInput): Promise<ContentBlock> {
     createdAt: timestamp,
     updatedAt: timestamp
   }
+  if (input.style !== undefined) {
+    block.style = { ...input.style }
+  }
 
   const blocks = await readBlocks()
   blocks.push(block)
@@ -52,6 +55,13 @@ export async function update(
     body: patch.body ?? existing.body,
     tags: patch.tags ? [...patch.tags] : [...existing.tags],
     updatedAt: new Date().toISOString()
+  }
+  if ('style' in patch) {
+    if (patch.style === undefined) {
+      delete updated.style
+    } else {
+      updated.style = { ...patch.style }
+    }
   }
 
   blocks[index] = updated

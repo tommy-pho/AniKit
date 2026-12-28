@@ -1,14 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { getInstalledFontCatalog } from '../fonts/fontCatalog'
+import { getBlockTextStyle } from '../fonts/textStyle'
 import { renderAniListMarkdown } from '../markdown/anilistMarkdown'
 import { formatMarkdown, type MarkdownFormatAction } from '../markdown/formatting'
 import { create, remove, update } from '../store/blockStore'
 import { list as listCategories } from '../store/categoryStore'
 import { resolve } from '../store/linkStore'
 import type { ContentBlock } from '../types/block'
+import { compactBlockStyle, resolveBlockStyle, type ResolvedBlockStyle } from '../types/blockStyle'
 import type { Category } from '../types/category'
 import Button from './Button'
 import CatboxUploadPanel from './CatboxUploadPanel'
 import EmojiPicker from './EmojiPicker'
+import FontControls from './FontControls'
 import './BlockEditor.css'
 
 interface BlockEditorProps {
@@ -67,10 +71,14 @@ function BlockEditor({
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [showPreview, setShowPreview] = useState(true)
+  const [style, setStyle] = useState<ResolvedBlockStyle>(() => resolveBlockStyle(block?.style))
+  const [availableFonts, setAvailableFonts] = useState<string[]>([])
+  const [fontsLoading, setFontsLoading] = useState(true)
   const copyTimerRef = useRef<number | null>(null)
   const bodyRef = useRef<HTMLTextAreaElement>(null)
   const pendingSelectionRef = useRef<{ selectionStart: number; selectionEnd: number } | null>(null)
   const previewHtml = useMemo(() => renderAniListMarkdown(draft.body), [draft.body])
+  const textStyle = getBlockTextStyle(style)
 
   useEffect(() => {
     let cancelled = false
@@ -95,6 +103,33 @@ function BlockEditor({
   useEffect(() => {
     return () => {
       if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current)
+    }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+
+    void getInstalledFontCatalog()
+      .then((fonts) => {
+        if (cancelled) return
+
+        setAvailableFonts(fonts)
+        setFontsLoading(false)
+        setStyle((current) => {
+          if (current.fontFamily === '' || fonts.includes(current.fontFamily)) return current
+
+          return { ...current, fontFamily: '' }
+        })
+      })
+      .catch((fontError) => {
+        if (cancelled) return
+
+        console.error('[fonts] Could not load installed fonts.', fontError)
+        setFontsLoading(false)
+      })
+
+    return () => {
+      cancelled = true
     }
   }, [])
 
@@ -163,6 +198,10 @@ function BlockEditor({
 
   const handleInsertEmoji = (emoji: string): void => insertAtSelection(emoji)
 
+  const handleStyleChange = (patch: Partial<ResolvedBlockStyle>): void => {
+    setStyle((current) => ({ ...current, ...patch }))
+  }
+
   const toggleSpoiler = (target: EventTarget | null): void => {
     if (!(target instanceof Element)) return
 
@@ -195,7 +234,8 @@ function BlockEditor({
         title: draft.title,
         category: draft.category,
         body: draft.body,
-        tags: parseTags(draft.tagsText)
+        tags: parseTags(draft.tagsText),
+        style: compactBlockStyle(style)
       }
 
       if (block) {
@@ -230,7 +270,8 @@ function BlockEditor({
         title: `${draft.title} (copy)`,
         category: draft.category,
         body: draft.body,
-        tags: parseTags(draft.tagsText)
+        tags: parseTags(draft.tagsText),
+        style: compactBlockStyle(style)
       })
       onChanged()
       onClose()
@@ -367,6 +408,13 @@ function BlockEditor({
               <EmojiPicker disabled={busyAction !== null} onInsert={handleInsertEmoji} />
               <CatboxUploadPanel disabled={busyAction !== null} onInsert={insertAtSelection} />
             </div>
+            <FontControls
+              value={style}
+              fonts={availableFonts}
+              loading={fontsLoading}
+              disabled={busyAction !== null}
+              onChange={handleStyleChange}
+            />
             <div
               className={`block-editor__body-layout${
                 showPreview ? ' block-editor__body-layout--split' : ''
@@ -380,11 +428,13 @@ function BlockEditor({
                 onChange={(event) => updateField('body', event.target.value)}
                 placeholder="Raw AniList markdown or HTML"
                 spellCheck={false}
+                style={textStyle}
               />
               {showPreview && (
                 <div
                   id="block-editor-preview"
                   className="block-editor__preview"
+                  style={textStyle}
                   role="region"
                   aria-label="Live preview"
                 >

@@ -1,5 +1,5 @@
 import { app, shell, BrowserWindow, Menu, ipcMain, dialog } from 'electron'
-import type { OpenDialogOptions, SaveDialogOptions } from 'electron'
+import type { OpenDialogOptions, SaveDialogOptions, WebContents } from 'electron'
 import { openAsBlob, promises as fs } from 'fs'
 import { basename, dirname, extname, join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
@@ -30,6 +30,7 @@ import {
   type CatboxUploadResult
 } from '../renderer/src/types/catbox'
 import { CATEGORY_METADATA } from '../renderer/src/types/categories'
+import { FALLBACK_FONT_FAMILIES, normalizeFontFamilies } from '../renderer/src/types/fonts'
 import type { DividerExportResult } from '../renderer/src/types/divider'
 import type { GifExportResult, GifSourcePickResult } from '../renderer/src/types/gifMaker'
 import type { Link } from '../renderer/src/types/link'
@@ -50,6 +51,7 @@ const GIF_PICK_SOURCE_CHANNEL = 'gif:pick-source'
 const GIF_EXPORT_CHANNEL = 'gif:export'
 const CATBOX_PICK_FILE_CHANNEL = 'catbox:pick-file'
 const CATBOX_UPLOAD_CHANNEL = 'catbox:upload'
+const INSTALLED_FONTS_CHANNEL = 'fonts:get-installed'
 
 // Existing dev profiles keep the previous seed until the JSON file (and legacy
 // "anikit.blocks" localStorage key, if present) is cleared. Seeding never rewrites existing blocks.
@@ -873,6 +875,38 @@ function registerCatboxHandlers(): void {
   )
 }
 
+const LOCAL_FONT_QUERY = `(async () => {
+  if (typeof queryLocalFonts !== 'function') return null
+  try {
+    const fonts = await queryLocalFonts()
+    if (!Array.isArray(fonts)) return null
+    return fonts.map((font) => (font && typeof font.family === 'string' ? font.family : ''))
+  } catch {
+    return null
+  }
+})()`
+
+async function readInstalledFontFamilies(webContents: WebContents): Promise<string[]> {
+  try {
+    const families = await webContents.executeJavaScript(LOCAL_FONT_QUERY, true)
+    const normalized = normalizeFontFamilies(families)
+
+    if (normalized.length > 0) return normalized
+  } catch (error) {
+    console.warn('[fonts] Could not query installed fonts; using the curated fallback.', error)
+  }
+
+  return normalizeFontFamilies(FALLBACK_FONT_FAMILIES)
+}
+
+function registerFontHandlers(): void {
+  ipcMain.handle(INSTALLED_FONTS_CHANNEL, async (event): Promise<string[]> => {
+    if (event.sender.isDestroyed()) return normalizeFontFamilies(FALLBACK_FONT_FAMILIES)
+
+    return readInstalledFontFamilies(event.sender)
+  })
+}
+
 function createWindow(): void {
   Menu.setApplicationMenu(null)
 
@@ -918,6 +952,7 @@ app.whenReady().then(() => {
   registerDividerHandlers()
   registerGifHandlers()
   registerCatboxHandlers()
+  registerFontHandlers()
 
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.anikit.app')

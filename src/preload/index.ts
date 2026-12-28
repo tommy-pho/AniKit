@@ -31,6 +31,7 @@ const GIF_PICK_SOURCE_CHANNEL = 'gif:pick-source'
 const GIF_EXPORT_CHANNEL = 'gif:export'
 const CATBOX_PICK_FILE_CHANNEL = 'catbox:pick-file'
 const CATBOX_UPLOAD_CHANNEL = 'catbox:upload'
+const INSTALLED_FONTS_CHANNEL = 'fonts:get-installed'
 const LEGACY_BLOCKS_STORAGE_KEY = 'anikit.blocks'
 
 function readLegacyBlocks(): string | null {
@@ -66,7 +67,8 @@ const api = {
   pickCatboxFile: (): Promise<CatboxPickResult> => ipcRenderer.invoke(CATBOX_PICK_FILE_CHANNEL),
   uploadCatboxFile: (input: CatboxUploadInput): Promise<CatboxUploadResult> =>
     ipcRenderer.invoke(CATBOX_UPLOAD_CHANNEL, input),
-  getPathForFile: (file: File): string => webUtils.getPathForFile(file)
+  getPathForFile: (file: File): string => webUtils.getPathForFile(file),
+  getInstalledFonts: (): Promise<string[]> => ipcRenderer.invoke(INSTALLED_FONTS_CHANNEL)
 }
 
 // Use `contextBridge` APIs to expose Electron APIs to

@@ -32,6 +32,7 @@ export interface AnikitApi {
   pickCatboxFile: () => Promise<CatboxPickResult>
   uploadCatboxFile: (input: CatboxUploadInput) => Promise<CatboxUploadResult>
   getPathForFile: (file: File) => string
+  getInstalledFonts: () => Promise<string[]>
 }
 
 declare global {

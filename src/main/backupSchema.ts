@@ -1,4 +1,5 @@
 import type { ContentBlock } from '../renderer/src/types/block'
+import { isBlockStyle } from '../renderer/src/types/blockStyle'
 import type { BackupData, BackupSummary } from '../renderer/src/types/backup'
 import type { Category } from '../renderer/src/types/category'
 import type { Link } from '../renderer/src/types/link'
@@ -32,7 +33,8 @@ export function isContentBlock(value: unknown): value is ContentBlock {
     Array.isArray(value.tags) &&
     value.tags.every((tag) => typeof tag === 'string') &&
     typeof value.createdAt === 'string' &&
-    typeof value.updatedAt === 'string'
+    typeof value.updatedAt === 'string' &&
+    (value.style === undefined || isBlockStyle(value.style))
   )
 }
 

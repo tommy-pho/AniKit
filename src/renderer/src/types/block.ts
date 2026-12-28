@@ -1,3 +1,5 @@
+import type { BlockStyle } from './blockStyle'
+
 export const BLOCK_CATEGORIES = [
   'qotd',
   'banger',
@@ -18,10 +20,14 @@ export interface ContentBlock {
   tags: string[]
   createdAt: string
   updatedAt: string
+  /** Optional presentation metadata; never includes the raw body. */
+  style?: BlockStyle
 }
 
 export type CreateBlockInput = Omit<ContentBlock, 'id' | 'createdAt' | 'updatedAt' | 'tags'> & {
   tags?: string[]
 }
 
-export type UpdateBlockInput = Partial<Pick<ContentBlock, 'title' | 'category' | 'body' | 'tags'>>
+export type UpdateBlockInput = Partial<
+  Pick<ContentBlock, 'title' | 'category' | 'body' | 'tags' | 'style'>
+>
