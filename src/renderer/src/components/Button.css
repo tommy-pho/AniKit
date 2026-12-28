@@ -1,0 +1,176 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border: var(--border-width) solid var(--color-transparent);
+  border-radius: var(--radius);
+  background-color: var(--surface-raised);
+  color: var(--text-default);
+  box-shadow: var(--shadow-none);
+  font-family: var(--font-sans);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast),
+    opacity var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.button--sm {
+  min-height: var(--control-height-sm);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+.button--md {
+  min-height: var(--control-height-md);
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--font-size-md);
+}
+
+/* Default */
+.button--primary {
+  border-color: var(--accent);
+  background-color: var(--accent);
+  color: var(--text-on-accent);
+  box-shadow: var(--shadow-accent-sm);
+}
+
+.button--secondary {
+  border-color: var(--border-default);
+  background-color: var(--surface-raised);
+  color: var(--text-default);
+  box-shadow: var(--shadow-control-sm);
+}
+
+.button--ghost {
+  border-color: var(--color-transparent);
+  background-color: var(--color-transparent);
+  color: var(--text-default);
+  box-shadow: var(--shadow-none);
+}
+
+/* Hover */
+.button--primary:hover:not(:disabled) {
+  border-color: var(--accent-hover);
+  background-color: var(--accent-hover);
+  color: var(--text-on-accent);
+  box-shadow: var(--shadow-accent-md);
+}
+
+.button--secondary:hover:not(:disabled) {
+  border-color: var(--border-hover);
+  background-color: var(--surface-muted);
+  color: var(--text-strong);
+  box-shadow: var(--shadow-control-md);
+}
+
+.button--ghost:hover:not(:disabled) {
+  border-color: var(--accent-soft);
+  background-color: var(--accent-soft);
+  color: var(--accent-hover);
+  box-shadow: var(--shadow-none);
+}
+
+/* Focus-visible */
+.button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--accent);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* Active */
+.button--primary:active:not(:disabled) {
+  border-color: var(--accent-active);
+  background-color: var(--accent-active);
+  color: var(--text-on-accent);
+  box-shadow: var(--shadow-none);
+}
+
+.button--secondary:active:not(:disabled) {
+  border-color: var(--border-pressed);
+  background-color: var(--surface-pressed);
+  color: var(--text-strong);
+  box-shadow: var(--shadow-none);
+}
+
+.button--ghost:active:not(:disabled) {
+  border-color: var(--accent-soft-hover);
+  background-color: var(--accent-soft-hover);
+  color: var(--accent-active);
+  box-shadow: var(--shadow-none);
+}
+
+/* Disabled */
+.button:disabled {
+  cursor: not-allowed;
+}
+
+.button--primary:disabled {
+  border-color: var(--accent-soft-active);
+  background-color: var(--accent-soft-active);
+  color: var(--accent-active);
+  box-shadow: var(--shadow-none);
+}
+
+.button--secondary:disabled {
+  border-color: var(--border-subtle);
+  background-color: var(--surface-muted);
+  color: var(--text-muted);
+  box-shadow: var(--shadow-none);
+}
+
+.button--ghost:disabled {
+  border-color: var(--color-transparent);
+  background-color: var(--color-transparent);
+  color: var(--text-disabled);
+  box-shadow: var(--shadow-none);
+}
+
+/* Loading */
+.button--loading:disabled {
+  cursor: progress;
+}
+
+.button--primary.button--loading:disabled {
+  border-color: var(--accent);
+  background-color: var(--accent);
+  color: var(--text-on-accent);
+  box-shadow: var(--shadow-accent-sm);
+}
+
+.button--secondary.button--loading:disabled {
+  border-color: var(--border-default);
+  background-color: var(--surface-raised);
+  color: var(--text-default);
+  box-shadow: var(--shadow-control-sm);
+}
+
+.button--ghost.button--loading:disabled {
+  border-color: var(--color-transparent);
+  background-color: var(--color-transparent);
+  color: var(--text-default);
+  box-shadow: var(--shadow-none);
+}
+
+.button__spinner {
+  flex: 0 0 auto;
+  width: var(--spinner-size);
+  height: var(--spinner-size);
+  border: var(--spinner-stroke) solid currentColor;
+  border-right-color: var(--spinner-track);
+  border-radius: var(--radius-pill);
+  animation: button-spin var(--spinner-duration) linear infinite;
+}
+
+@keyframes button-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}

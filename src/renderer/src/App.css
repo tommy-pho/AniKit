@@ -1,0 +1,188 @@
+.app-shell {
+  display: flex;
+  height: 100vh;
+  background: var(--surface-canvas);
+}
+
+.sidebar {
+  display: flex;
+  flex: 0 0 var(--sidebar-width);
+  flex-direction: column;
+  gap: var(--space-6);
+  width: var(--sidebar-width);
+  min-height: 0;
+  padding: var(--space-5) var(--space-3);
+  overflow-y: auto;
+  background: var(--surface-raised);
+  border-right: var(--border-width) solid var(--border-subtle);
+}
+
+.sidebar__brand {
+  padding: 0 var(--space-3);
+  color: var(--text-strong);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-tight);
+  line-height: var(--line-height-tight);
+}
+
+.sidebar__nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.sidebar .sidebar__nav-button {
+  width: 100%;
+  justify-content: flex-start;
+  font-weight: var(--font-weight-medium);
+}
+
+.main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-6);
+  overflow-y: auto;
+}
+
+.placeholder-panel {
+  flex: 1 1 auto;
+  display: grid;
+  place-items: center;
+  min-height: var(--placeholder-min-height);
+  padding: var(--space-6);
+  background: var(--surface-raised);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-panel);
+}
+
+.placeholder-panel__text {
+  color: var(--text-muted);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-normal);
+}
+
+/* TEMPORARY: button verification matrix. Remove with ButtonStatePreview in App.tsx. */
+.button-lab {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  background: var(--surface-raised);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-panel);
+}
+
+.button-lab__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.button-lab__title {
+  color: var(--text-strong);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+}
+
+.button-lab__note {
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+}
+
+.button-lab__rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.button-lab__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.button-lab__variant {
+  flex: 0 0 var(--button-lab-label-width);
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+}
+
+.button-lab__preview {
+  display: inline-flex;
+}
+
+.button-lab__sizes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.button-lab__size-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.button-lab__preview--hover .button--primary:not(:disabled) {
+  border-color: var(--accent-hover);
+  background-color: var(--accent-hover);
+  color: var(--text-on-accent);
+  box-shadow: var(--shadow-accent-md);
+}
+
+.button-lab__preview--hover .button--secondary:not(:disabled) {
+  border-color: var(--border-hover);
+  background-color: var(--surface-muted);
+  color: var(--text-strong);
+  box-shadow: var(--shadow-control-md);
+}
+
+.button-lab__preview--hover .button--ghost:not(:disabled) {
+  border-color: var(--accent-soft);
+  background-color: var(--accent-soft);
+  color: var(--accent-hover);
+  box-shadow: var(--shadow-none);
+}
+
+.button-lab__preview--focus-visible .button:not(:disabled) {
+  outline: var(--focus-ring-width) solid var(--accent);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.button-lab__preview--active .button--primary:not(:disabled) {
+  border-color: var(--accent-active);
+  background-color: var(--accent-active);
+  color: var(--text-on-accent);
+  box-shadow: var(--shadow-none);
+}
+
+.button-lab__preview--active .button--secondary:not(:disabled) {
+  border-color: var(--border-pressed);
+  background-color: var(--surface-pressed);
+  color: var(--text-strong);
+  box-shadow: var(--shadow-none);
+}
+
+.button-lab__preview--active .button--ghost:not(:disabled) {
+  border-color: var(--accent-soft-hover);
+  background-color: var(--accent-soft-hover);
+  color: var(--accent-active);
+  box-shadow: var(--shadow-none);
+}

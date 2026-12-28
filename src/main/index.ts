@@ -8,8 +8,10 @@ function createWindow(): void {
 
   // Create the browser window.
   const mainWindow = new BrowserWindow({
-    width: 480,
-    height: 260,
+    width: 1160,
+    height: 720,
+    minWidth: 840,
+    minHeight: 560,
     show: false,
     autoHideMenuBar: true,
     ...(process.platform === 'linux' ? { icon } : {}),

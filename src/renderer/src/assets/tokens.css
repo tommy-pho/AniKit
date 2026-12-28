@@ -1,0 +1,80 @@
+:root {
+  color-scheme: light;
+
+  /* Color */
+  --color-transparent: transparent;
+  --surface-canvas: #f8fafc;
+  --surface-raised: #ffffff;
+  --surface-muted: #f1f5f9;
+  --surface-pressed: #e2e8f0;
+  --border-subtle: #e2e8f0;
+  --border-default: #cbd5e1;
+  --border-hover: #94a3b8;
+  --border-pressed: #64748b;
+  --text-strong: #0f172a;
+  --text-default: #334155;
+  --text-muted: #64748b;
+  --text-disabled: #94a3b8;
+  --text-on-accent: #ffffff;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-active: #1e40af;
+  --accent-soft: #eff6ff;
+  --accent-soft-hover: #dbeafe;
+  --accent-soft-active: #bfdbfe;
+
+  /* Typography */
+  --font-sans: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.8125rem;
+  --font-size-md: 0.875rem;
+  --font-size-lg: 1rem;
+  --font-size-xl: 1.25rem;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --line-height-tight: 1.2;
+  --line-height-normal: 1.5;
+  --letter-spacing-tight: -0.02em;
+
+  /* Spacing */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+
+  /* Layout */
+  --sidebar-width: 220px;
+  --placeholder-min-height: 180px;
+  --button-lab-label-width: 4.5rem;
+
+  /* Borders and radii */
+  --border-width: 1px;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+
+  /* Shadows */
+  --shadow-none: 0 0 0 0 var(--color-transparent);
+  --shadow-panel: 0 1px 2px rgb(15 23 42 / 0.04);
+  --shadow-control-sm: 0 1px 2px rgb(15 23 42 / 0.07);
+  --shadow-control-md: 0 4px 10px rgb(15 23 42 / 0.1);
+  --shadow-accent-sm: 0 1px 2px rgb(37 99 235 / 0.25);
+  --shadow-accent-md: 0 5px 12px rgb(37 99 235 / 0.26);
+
+  /* Motion and focus */
+  --transition-fast: 140ms ease;
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+
+  /* Controls and spinner */
+  --control-height-sm: 32px;
+  --control-height-md: 38px;
+  --spinner-size: 0.875rem;
+  --spinner-stroke: 2px;
+  --spinner-track: var(--color-transparent);
+  --spinner-duration: 700ms;
+}
