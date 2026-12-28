@@ -12,7 +12,7 @@ export type BlockCategory = (typeof BLOCK_CATEGORIES)[number]
 export interface ContentBlock {
   id: string
   title: string
-  category: BlockCategory
+  category: string
   /** Raw markdown/HTML. Stored and returned exactly as supplied. */
   body: string
   tags: string[]

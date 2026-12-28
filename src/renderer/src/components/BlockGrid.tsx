@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { list, listByCategory } from '../store/blockStore'
+import { list as listCategories } from '../store/categoryStore'
 import type { ContentBlock } from '../types/block'
-import { CATEGORY_METADATA } from '../types/categories'
+import type { Category } from '../types/category'
 import Button from './Button'
 import type { CategoryFilterValue } from './CategoryFilter'
 import './BlockGrid.css'
@@ -84,7 +85,10 @@ function getBodyPreview(body: string): string {
 }
 
 function BlockGrid({ category }: BlockGridProps): React.JSX.Element {
-  const [blocks, setBlocks] = useState<ContentBlock[] | null>(null)
+  const [data, setData] = useState<{
+    blocks: ContentBlock[]
+    categories: Category[]
+  } | null>(null)
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null)
   const [showAddMessage, setShowAddMessage] = useState(false)
 
@@ -93,11 +97,14 @@ function BlockGrid({ category }: BlockGridProps): React.JSX.Element {
 
     const loadBlocks = async (): Promise<void> => {
       try {
-        const nextBlocks = category === 'all' ? await list() : await listByCategory(category)
-        if (!cancelled) setBlocks(nextBlocks)
+        const [nextBlocks, nextCategories] = await Promise.all([
+          category === 'all' ? list() : listByCategory(category),
+          listCategories()
+        ])
+        if (!cancelled) setData({ blocks: nextBlocks, categories: nextCategories })
       } catch (error) {
         console.error('[blockStore] Could not load blocks.', error)
-        if (!cancelled) setBlocks([])
+        if (!cancelled) setData({ blocks: [], categories: [] })
       }
     }
 
@@ -108,9 +115,11 @@ function BlockGrid({ category }: BlockGridProps): React.JSX.Element {
     }
   }, [category])
 
-  if (blocks === null) {
+  if (data === null) {
     return <div className="block-grid" aria-busy="true" />
   }
+
+  const { blocks, categories } = data
 
   if (blocks.length === 0) {
     return (
@@ -128,10 +137,14 @@ function BlockGrid({ category }: BlockGridProps): React.JSX.Element {
     )
   }
 
+  const categoriesByKey = new Map(categories.map((item) => [item.key, item]))
+
   return (
     <div className="block-grid">
       {blocks.map((block) => {
-        const categoryMeta = CATEGORY_METADATA[block.category]
+        const categoryMeta = categoriesByKey.get(block.category)
+        const categoryLabel = categoryMeta?.label ?? block.category
+        const categoryAccent = categoryMeta?.accent ?? 'var(--text-muted)'
         const isSelected = selectedBlockId === block.id
         const preview = getBodyPreview(block.body)
 
@@ -144,9 +157,9 @@ function BlockGrid({ category }: BlockGridProps): React.JSX.Element {
             onClick={() => setSelectedBlockId(block.id)}
           >
             <span className="block-card__meta">
-              <span className="block-card__category" style={{ color: categoryMeta.accent }}>
+              <span className="block-card__category" style={{ color: categoryAccent }}>
                 <span className="block-card__category-dot" aria-hidden="true" />
-                {categoryMeta.label}
+                {categoryLabel}
               </span>
               <time className="block-card__updated" dateTime={block.updatedAt}>
                 Updated {formatRelativeDate(block.updatedAt)}

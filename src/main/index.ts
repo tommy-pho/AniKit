@@ -4,10 +4,14 @@ import { dirname, join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { BLOCK_CATEGORIES, type ContentBlock } from '../renderer/src/types/block'
+import type { Category } from '../renderer/src/types/category'
+import { CATEGORY_METADATA } from '../renderer/src/types/categories'
 
 const BLOCKS_FILE_NAME = 'anikit-blocks.json'
 const BLOCKS_READ_CHANNEL = 'blocks:read'
 const BLOCKS_WRITE_CHANNEL = 'blocks:write'
+const CATEGORIES_READ_CHANNEL = 'categories:read'
+const CATEGORIES_WRITE_CHANNEL = 'categories:write'
 
 // TODO: Real migratory-birds markdown is still pending; keep this placeholder until it is supplied.
 const MIGRATORY_BIRDS_MARKDOWN = `## Migratory Birds
@@ -21,8 +25,9 @@ function getBlocksFilePath(): string {
   return join(app.getPath('userData'), BLOCKS_FILE_NAME)
 }
 
-function isBlockCategory(value: unknown): value is ContentBlock['category'] {
-  return typeof value === 'string' && (BLOCK_CATEGORIES as readonly string[]).includes(value)
+interface BlocksFile {
+  blocks: ContentBlock[]
+  categories: Category[]
 }
 
 function isContentBlock(value: unknown): value is ContentBlock {
@@ -33,7 +38,7 @@ function isContentBlock(value: unknown): value is ContentBlock {
   return (
     typeof candidate.id === 'string' &&
     typeof candidate.title === 'string' &&
-    isBlockCategory(candidate.category) &&
+    typeof candidate.category === 'string' &&
     typeof candidate.body === 'string' &&
     Array.isArray(candidate.tags) &&
     candidate.tags.every((tag) => typeof tag === 'string') &&
@@ -42,10 +47,38 @@ function isContentBlock(value: unknown): value is ContentBlock {
   )
 }
 
-function parseBlocks(raw: string): ContentBlock[] | null {
+function isCategory(value: unknown): value is Category {
+  if (typeof value !== 'object' || value === null) return false
+
+  const candidate = value as Record<string, unknown>
+
+  return (
+    typeof candidate.id === 'string' &&
+    typeof candidate.key === 'string' &&
+    typeof candidate.label === 'string' &&
+    typeof candidate.description === 'string' &&
+    typeof candidate.accent === 'string'
+  )
+}
+
+function createDefaultCategories(): Category[] {
+  return BLOCK_CATEGORIES.map((key) => {
+    const metadata = CATEGORY_METADATA[key]
+
+    return {
+      id: crypto.randomUUID(),
+      key,
+      label: metadata.label,
+      description: metadata.description,
+      accent: metadata.accent
+    }
+  })
+}
+
+function parseLegacyBlocks(raw: string): ContentBlock[] | null {
   try {
     const parsed: unknown = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed.filter(isContentBlock) : null
+    return Array.isArray(parsed) ? (parsed as ContentBlock[]) : null
   } catch {
     return null
   }
@@ -76,13 +109,13 @@ function createSeedBlocks(): ContentBlock[] {
   ]
 }
 
-async function writeBlocksFile(blocks: ContentBlock[]): Promise<void> {
+async function writeStore(store: BlocksFile): Promise<void> {
   const filePath = getBlocksFilePath()
   await fs.mkdir(dirname(filePath), { recursive: true })
-  await fs.writeFile(filePath, `${JSON.stringify(blocks, null, 2)}\n`, 'utf8')
+  await fs.writeFile(filePath, `${JSON.stringify(store, null, 2)}\n`, 'utf8')
 }
 
-async function readOrInitializeBlocks(legacyRaw: unknown): Promise<ContentBlock[]> {
+async function readStore(legacyRaw: unknown): Promise<BlocksFile> {
   const filePath = getBlocksFilePath()
   let contents: string
 
@@ -91,28 +124,64 @@ async function readOrInitializeBlocks(legacyRaw: unknown): Promise<ContentBlock[
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
 
-    const migrated = typeof legacyRaw === 'string' ? parseBlocks(legacyRaw) : null
-    const blocks = migrated ?? createSeedBlocks()
-    await writeBlocksFile(blocks)
-    return blocks
+    const legacyBlocks = typeof legacyRaw === 'string' ? parseLegacyBlocks(legacyRaw) : null
+    const store: BlocksFile = {
+      blocks: legacyBlocks ?? createSeedBlocks(),
+      categories: createDefaultCategories()
+    }
+    await writeStore(store)
+    return store
   }
 
-  const blocks = parseBlocks(contents)
+  let parsed: unknown
 
-  if (blocks === null) {
+  try {
+    parsed = JSON.parse(contents)
+  } catch {
     console.warn(`[blocks] Could not parse "${filePath}".`)
-    return []
+    return { blocks: [], categories: createDefaultCategories() }
   }
 
-  return blocks
+  if (Array.isArray(parsed)) {
+    const migrated: BlocksFile = {
+      blocks: parsed as ContentBlock[],
+      categories: createDefaultCategories()
+    }
+    await writeStore(migrated)
+    return migrated
+  }
+
+  if (typeof parsed !== 'object' || parsed === null) {
+    console.warn(`[blocks] Unexpected data in "${filePath}".`)
+    return { blocks: [], categories: createDefaultCategories() }
+  }
+
+  const record = parsed as Record<string, unknown>
+  const blocks = Array.isArray(record.blocks) ? (record.blocks as ContentBlock[]) : []
+
+  if (Array.isArray(record.categories)) {
+    return { blocks, categories: record.categories as Category[] }
+  }
+
+  const migrated: BlocksFile = {
+    blocks,
+    categories: createDefaultCategories()
+  }
+  await writeStore(migrated)
+  return migrated
 }
 
-function registerBlockStorageHandlers(): void {
-  ipcMain.handle(BLOCKS_READ_CHANNEL, (_event, legacyRaw?: unknown) =>
-    readOrInitializeBlocks(legacyRaw)
+function registerStorageHandlers(): void {
+  ipcMain.handle(
+    BLOCKS_READ_CHANNEL,
+    async (_event, legacyRaw?: unknown) => (await readStore(legacyRaw)).blocks
+  )
+  ipcMain.handle(
+    CATEGORIES_READ_CHANNEL,
+    async (_event, legacyRaw?: unknown) => (await readStore(legacyRaw)).categories
   )
 
-  ipcMain.handle(BLOCKS_WRITE_CHANNEL, async (_event, blocks: unknown) => {
+  ipcMain.handle(BLOCKS_WRITE_CHANNEL, async (_event, blocks: unknown, legacyRaw?: unknown) => {
     if (!Array.isArray(blocks)) {
       throw new TypeError('writeBlocks expects an array of ContentBlock objects.')
     }
@@ -123,8 +192,27 @@ function registerBlockStorageHandlers(): void {
       throw new TypeError('writeBlocks received an invalid ContentBlock.')
     }
 
-    await writeBlocksFile(validBlocks)
+    const store = await readStore(legacyRaw)
+    await writeStore({ ...store, blocks: validBlocks })
   })
+
+  ipcMain.handle(
+    CATEGORIES_WRITE_CHANNEL,
+    async (_event, categories: unknown, legacyRaw?: unknown) => {
+      if (!Array.isArray(categories)) {
+        throw new TypeError('writeCategories expects an array of Category objects.')
+      }
+
+      const validCategories = categories.filter(isCategory)
+
+      if (validCategories.length !== categories.length) {
+        throw new TypeError('writeCategories received an invalid Category.')
+      }
+
+      const store = await readStore(legacyRaw)
+      await writeStore({ ...store, categories: validCategories })
+    }
+  )
 }
 
 function createWindow(): void {
@@ -167,7 +255,7 @@ function createWindow(): void {
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 app.whenReady().then(() => {
-  registerBlockStorageHandlers()
+  registerStorageHandlers()
 
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.electron')

@@ -1,19 +1,38 @@
-import { BLOCK_CATEGORIES, type BlockCategory } from '../types/block'
-import { CATEGORY_METADATA } from '../types/categories'
+import { useEffect, useState } from 'react'
+import { list as listCategories } from '../store/categoryStore'
+import type { Category } from '../types/category'
 import Button from './Button'
 import './CategoryFilter.css'
 
-export type CategoryFilterValue = BlockCategory | 'all'
+export type CategoryFilterValue = string
 
 interface CategoryFilterProps {
   activeCategory: CategoryFilterValue
   onSelect: (category: CategoryFilterValue) => void
 }
 
-const CATEGORY_KEYS = [...BLOCK_CATEGORIES]
-
 function CategoryFilter({ activeCategory, onSelect }: CategoryFilterProps): React.JSX.Element {
+  const [categories, setCategories] = useState<Category[]>([])
   const allActive = activeCategory === 'all'
+
+  useEffect(() => {
+    let cancelled = false
+
+    const loadCategories = async (): Promise<void> => {
+      try {
+        const nextCategories = await listCategories()
+        if (!cancelled) setCategories(nextCategories)
+      } catch (error) {
+        console.error('[categoryStore] Could not load categories.', error)
+      }
+    }
+
+    void loadCategories()
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   return (
     <div className="category-filter" role="group" aria-label="Filter blocks by category">
@@ -27,19 +46,19 @@ function CategoryFilter({ activeCategory, onSelect }: CategoryFilterProps): Reac
         All
       </Button>
 
-      {CATEGORY_KEYS.map((category) => {
-        const isActive = activeCategory === category
+      {categories.map((category) => {
+        const isActive = activeCategory === category.key
 
         return (
           <Button
-            key={category}
+            key={category.id}
             variant={isActive ? 'primary' : 'ghost'}
             size="sm"
             className="category-filter__chip"
             aria-pressed={isActive}
-            onClick={() => onSelect(category)}
+            onClick={() => onSelect(category.key)}
           >
-            {CATEGORY_METADATA[category].label}
+            {category.label}
           </Button>
         )
       })}

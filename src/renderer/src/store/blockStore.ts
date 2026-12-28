@@ -1,9 +1,4 @@
-import type {
-  BlockCategory,
-  ContentBlock,
-  CreateBlockInput,
-  UpdateBlockInput
-} from '../types/block'
+import type { ContentBlock, CreateBlockInput, UpdateBlockInput } from '../types/block'
 
 async function readBlocks(): Promise<ContentBlock[]> {
   return window.api.readBlocks()
@@ -75,6 +70,6 @@ export async function remove(id: string): Promise<boolean> {
   return true
 }
 
-export async function listByCategory(category: BlockCategory): Promise<ContentBlock[]> {
+export async function listByCategory(category: string): Promise<ContentBlock[]> {
   return (await readBlocks()).filter((block) => block.category === category)
 }
