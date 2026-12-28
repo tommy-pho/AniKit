@@ -6,6 +6,7 @@ import BlockGrid from './components/BlockGrid'
 import Button from './components/Button'
 import CategoriesView from './components/CategoriesView'
 import CategoryFilter, { type CategoryFilterValue } from './components/CategoryFilter'
+import ComposeView from './components/ComposeView'
 import DividersView from './components/DividersView'
 import GifMakerView from './components/GifMakerView'
 import SettingsView from './components/SettingsView'
@@ -47,6 +48,7 @@ function getFileName(filePath: string): string {
 
 function App(): React.JSX.Element {
   const [activeSection, setActiveSection] = useState<NavItem>('Library')
+  const [composeOpen, setComposeOpen] = useState(false)
   const [activeCategory, setActiveCategory] = useState<CategoryFilterValue>('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [editorTarget, setEditorTarget] = useState<EditorTarget>(null)
@@ -59,6 +61,14 @@ function App(): React.JSX.Element {
   const openCreateEditor = (): void => setEditorTarget({ mode: 'create' })
   const openEditEditor = (block: ContentBlock): void => setEditorTarget({ mode: 'edit', block })
   const closeEditor = (): void => setEditorTarget(null)
+  const handleSelectSection = (item: NavItem): void => {
+    setComposeOpen(false)
+    setActiveSection(item)
+  }
+  const openCompose = (): void => {
+    setEditorTarget(null)
+    setComposeOpen(true)
+  }
   const refreshLibrary = (): void => setLibraryRevision((revision) => revision + 1)
   const handleCategoriesChanged = (removedKey?: string): void => {
     if (removedKey !== undefined && activeCategory === removedKey) setActiveCategory('all')
@@ -183,7 +193,7 @@ function App(): React.JSX.Element {
                     size="sm"
                     className={`sidebar__nav-button${isActive ? ' sidebar__nav-button--active' : ''}`}
                     aria-current={isActive ? 'page' : undefined}
-                    onClick={() => setActiveSection(item)}
+                    onClick={() => handleSelectSection(item)}
                   >
                     {item}
                   </Button>
@@ -195,7 +205,9 @@ function App(): React.JSX.Element {
       </aside>
 
       <main className="main">
-        {activeSection === 'Library' ? (
+        {activeSection === 'Library' && composeOpen ? (
+          <ComposeView onBack={() => setComposeOpen(false)} />
+        ) : activeSection === 'Library' ? (
           <section className="library-view" aria-labelledby="library-title">
             <header className="library-view__header">
               <div className="library-view__heading-row">
@@ -228,6 +240,14 @@ function App(): React.JSX.Element {
                     disabled={backupBusy !== null || hasPendingImport}
                   >
                     New block
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={openCompose}
+                    disabled={backupBusy !== null || hasPendingImport}
+                  >
+                    Compose post
                   </Button>
                 </div>
               </div>
@@ -304,7 +324,7 @@ function App(): React.JSX.Element {
         )}
       </main>
 
-      {activeSection === 'Library' && editorTarget && (
+      {activeSection === 'Library' && !composeOpen && editorTarget && (
         <BlockEditor
           key={`${editorTarget.mode === 'edit' ? editorTarget.block.id : 'new-block'}:${filterRevision}`}
           block={editorTarget.mode === 'edit' ? editorTarget.block : null}

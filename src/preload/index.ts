@@ -15,6 +15,7 @@ import type {
 import type { DividerExportResult } from '../renderer/src/types/divider'
 import type { GifExportResult, GifSourcePickResult } from '../renderer/src/types/gifMaker'
 import type { Link } from '../renderer/src/types/link'
+import type { PostExportResult } from '../renderer/src/types/postExport'
 
 const BLOCKS_READ_CHANNEL = 'blocks:read'
 const BLOCKS_WRITE_CHANNEL = 'blocks:write'
@@ -32,6 +33,7 @@ const GIF_EXPORT_CHANNEL = 'gif:export'
 const CATBOX_PICK_FILE_CHANNEL = 'catbox:pick-file'
 const CATBOX_UPLOAD_CHANNEL = 'catbox:upload'
 const INSTALLED_FONTS_CHANNEL = 'fonts:get-installed'
+const POST_EXPORT_CHANNEL = 'post:export'
 const LEGACY_BLOCKS_STORAGE_KEY = 'anikit.blocks'
 
 function readLegacyBlocks(): string | null {
@@ -64,6 +66,8 @@ const api = {
   pickGifSource: (): Promise<GifSourcePickResult> => ipcRenderer.invoke(GIF_PICK_SOURCE_CHANNEL),
   exportGif: (dataUrl: string): Promise<GifExportResult> =>
     ipcRenderer.invoke(GIF_EXPORT_CHANNEL, dataUrl),
+  exportPost: (content: string): Promise<PostExportResult> =>
+    ipcRenderer.invoke(POST_EXPORT_CHANNEL, content),
   pickCatboxFile: (): Promise<CatboxPickResult> => ipcRenderer.invoke(CATBOX_PICK_FILE_CHANNEL),
   uploadCatboxFile: (input: CatboxUploadInput): Promise<CatboxUploadResult> =>
     ipcRenderer.invoke(CATBOX_UPLOAD_CHANNEL, input),

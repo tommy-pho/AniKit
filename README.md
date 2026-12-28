@@ -11,6 +11,7 @@ It is aimed at people who write AniList-flavoured markdown, reuse quotes, “ban
 - Save content blocks with a title, category, tags, and raw body.
 - Filter by category and search titles, bodies, and tags (case-insensitive).
 - Add, edit, duplicate, and delete blocks; Copy resolves `{{link:name}}` placeholders from the local link registry when a matching link exists (unknown placeholders stay unchanged).
+- **Compose post** in the Library header opens a full-width Compose view for assembling selected blocks. The selected order can be changed with Up/Down or Remove buttons. Non-empty raw bodies are joined with one blank line; empty bodies are skipped. `{{link:name}}` placeholders are resolved across the combined text with the same resolver as editor Copy (unknown placeholders stay raw), and the result is shown as read-only plain text with block and character counts. **Copy post** uses the same clipboard helper as the editor; **Export post** writes `anikit-post-YYYY-MM-DD.md` through a Markdown save dialog. Selection and order are local React state and are not persisted.
 - Categories come from the local JSON data. Six defaults ship with the app (QOTD, Banger, Anime Review, Manga Review, Divider, Other); custom categories are supported by the data layer and can come in through a backup import.
 
 ### Categories

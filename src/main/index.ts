@@ -34,6 +34,7 @@ import { FALLBACK_FONT_FAMILIES, normalizeFontFamilies } from '../renderer/src/t
 import type { DividerExportResult } from '../renderer/src/types/divider'
 import type { GifExportResult, GifSourcePickResult } from '../renderer/src/types/gifMaker'
 import type { Link } from '../renderer/src/types/link'
+import type { PostExportResult } from '../renderer/src/types/postExport'
 
 const BLOCKS_FILE_NAME = 'anikit-blocks.json'
 const BLOCKS_READ_CHANNEL = 'blocks:read'
@@ -52,6 +53,7 @@ const GIF_EXPORT_CHANNEL = 'gif:export'
 const CATBOX_PICK_FILE_CHANNEL = 'catbox:pick-file'
 const CATBOX_UPLOAD_CHANNEL = 'catbox:upload'
 const INSTALLED_FONTS_CHANNEL = 'fonts:get-installed'
+const POST_EXPORT_CHANNEL = 'post:export'
 
 // Existing dev profiles keep the previous seed until the JSON file (and legacy
 // "anikit.blocks" localStorage key, if present) is cleared. Seeding never rewrites existing blocks.
@@ -716,6 +718,53 @@ function registerGifHandlers(): void {
   })
 }
 
+function getPostDefaultPath(): string {
+  const fileName = `anikit-post-${formatDateStamp(new Date())}.md`
+
+  try {
+    return join(app.getPath('documents'), fileName)
+  } catch (error) {
+    console.warn('[post] Could not resolve the documents folder.', error)
+    return fileName
+  }
+}
+
+function registerPostHandlers(): void {
+  ipcMain.handle(
+    POST_EXPORT_CHANNEL,
+    async (event, content: unknown): Promise<PostExportResult> => {
+      try {
+        if (typeof content !== 'string' || content.length === 0) {
+          return { status: 'error', message: 'There is no post content to export.' }
+        }
+
+        const options: SaveDialogOptions = {
+          title: 'Export AniKit post',
+          defaultPath: getPostDefaultPath(),
+          filters: [{ name: 'Markdown', extensions: ['md'] }],
+          properties: ['createDirectory', 'showOverwriteConfirmation']
+        }
+        const owner = BrowserWindow.fromWebContents(event.sender)
+        const selection = owner
+          ? await dialog.showSaveDialog(owner, options)
+          : await dialog.showSaveDialog(options)
+
+        if (selection.canceled || !selection.filePath) return { status: 'canceled' }
+
+        const filePath =
+          extname(selection.filePath) === '' ? `${selection.filePath}.md` : selection.filePath
+
+        await fs.writeFile(filePath, content, 'utf8')
+
+        return { status: 'exported', filePath }
+      } catch (error) {
+        console.error('[post] Could not export post.', error)
+        return { status: 'error', message: 'The post file could not be written.' }
+      }
+    }
+  )
+}
+
 const CATBOX_UPLOAD_URL = 'https://catbox.moe/user/api.php'
 const CATBOX_IMAGE_ONLY_MESSAGE = 'Only image files are supported.'
 const CATBOX_TOO_LARGE_MESSAGE =
@@ -951,6 +1000,7 @@ app.whenReady().then(() => {
   registerBackupHandlers()
   registerDividerHandlers()
   registerGifHandlers()
+  registerPostHandlers()
   registerCatboxHandlers()
   registerFontHandlers()
 
