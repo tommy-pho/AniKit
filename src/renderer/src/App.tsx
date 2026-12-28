@@ -5,6 +5,7 @@ import BlockEditor from './components/BlockEditor'
 import BlockGrid from './components/BlockGrid'
 import Button from './components/Button'
 import CategoryFilter, { type CategoryFilterValue } from './components/CategoryFilter'
+import DividersView from './components/DividersView'
 import type { BackupSummary } from './types/backup'
 import type { ContentBlock } from './types/block'
 
@@ -284,6 +285,8 @@ function App(): React.JSX.Element {
               onAddBlock={openCreateEditor}
             />
           </section>
+        ) : activeSection === 'Dividers' ? (
+          <DividersView />
         ) : (
           <section className="placeholder-panel" aria-label="Content area">
             <p className="placeholder-panel__text">Coming soon</p>

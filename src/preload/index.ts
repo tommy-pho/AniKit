@@ -7,6 +7,7 @@ import type {
 } from '../renderer/src/types/backup'
 import type { ContentBlock } from '../renderer/src/types/block'
 import type { Category } from '../renderer/src/types/category'
+import type { DividerExportResult } from '../renderer/src/types/divider'
 import type { Link } from '../renderer/src/types/link'
 
 const BLOCKS_READ_CHANNEL = 'blocks:read'
@@ -19,6 +20,7 @@ const BACKUP_EXPORT_CHANNEL = 'backup:export'
 const BACKUP_PREPARE_CHANNEL = 'backup:prepare-import'
 const BACKUP_IMPORT_CHANNEL = 'backup:import'
 const BACKUP_CANCEL_CHANNEL = 'backup:cancel-import'
+const DIVIDER_EXPORT_CHANNEL = 'divider:export-png'
 const LEGACY_BLOCKS_STORAGE_KEY = 'anikit.blocks'
 
 function readLegacyBlocks(): string | null {
@@ -45,7 +47,9 @@ const api = {
   prepareImport: (): Promise<BackupPrepareResult> => ipcRenderer.invoke(BACKUP_PREPARE_CHANNEL),
   importBackup: (token: string): Promise<BackupImportResult> =>
     ipcRenderer.invoke(BACKUP_IMPORT_CHANNEL, token),
-  cancelImport: (token: string): Promise<void> => ipcRenderer.invoke(BACKUP_CANCEL_CHANNEL, token)
+  cancelImport: (token: string): Promise<void> => ipcRenderer.invoke(BACKUP_CANCEL_CHANNEL, token),
+  exportDividerPng: (dataUrl: string): Promise<DividerExportResult> =>
+    ipcRenderer.invoke(DIVIDER_EXPORT_CHANNEL, dataUrl)
 }
 
 // Use `contextBridge` APIs to expose Electron APIs to

@@ -6,6 +6,7 @@ import type {
 } from '../renderer/src/types/backup'
 import type { ContentBlock } from '../renderer/src/types/block'
 import type { Category } from '../renderer/src/types/category'
+import type { DividerExportResult } from '../renderer/src/types/divider'
 import type { Link } from '../renderer/src/types/link'
 
 export interface AnikitApi {
@@ -19,6 +20,7 @@ export interface AnikitApi {
   prepareImport: () => Promise<BackupPrepareResult>
   importBackup: (token: string) => Promise<BackupImportResult>
   cancelImport: (token: string) => Promise<void>
+  exportDividerPng: (dataUrl: string) => Promise<DividerExportResult>
 }
 
 declare global {

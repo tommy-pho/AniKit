@@ -22,6 +22,7 @@ import type {
 } from '../renderer/src/types/backup'
 import type { Category } from '../renderer/src/types/category'
 import { CATEGORY_METADATA } from '../renderer/src/types/categories'
+import type { DividerExportResult } from '../renderer/src/types/divider'
 import type { Link } from '../renderer/src/types/link'
 
 const BLOCKS_FILE_NAME = 'anikit-blocks.json'
@@ -35,6 +36,7 @@ const BACKUP_EXPORT_CHANNEL = 'backup:export'
 const BACKUP_PREPARE_CHANNEL = 'backup:prepare-import'
 const BACKUP_IMPORT_CHANNEL = 'backup:import'
 const BACKUP_CANCEL_CHANNEL = 'backup:cancel-import'
+const DIVIDER_EXPORT_CHANNEL = 'divider:export-png'
 
 // Existing dev profiles keep the previous seed until the JSON file (and legacy
 // "anikit.blocks" localStorage key, if present) is cleared. Seeding never rewrites existing blocks.
@@ -272,7 +274,7 @@ function registerStorageHandlers(): void {
   })
 }
 
-function formatBackupDateStamp(date: Date): string {
+function formatDateStamp(date: Date): string {
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
 
@@ -280,7 +282,7 @@ function formatBackupDateStamp(date: Date): string {
 }
 
 function getBackupDefaultPath(): string {
-  const fileName = `anikit-backup-${formatBackupDateStamp(new Date())}.json`
+  const fileName = `anikit-backup-${formatDateStamp(new Date())}.json`
 
   try {
     return join(app.getPath('documents'), fileName)
@@ -445,6 +447,102 @@ function registerBackupHandlers(): void {
   })
 }
 
+const DIVIDER_DATA_URL_PREFIX = 'data:image/png;base64,'
+const MAX_DIVIDER_PNG_BYTES = 32 * 1024 * 1024
+const MAX_DIVIDER_PNG_DIMENSION = 8192
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+
+function decodeDividerPng(
+  dataUrl: string
+): { bytes: Buffer; width: number; height: number } | null {
+  if (!dataUrl.startsWith(DIVIDER_DATA_URL_PREFIX)) return null
+
+  const base64 = dataUrl.slice(DIVIDER_DATA_URL_PREFIX.length)
+  const maxBase64Length = Math.ceil((MAX_DIVIDER_PNG_BYTES * 4) / 3) + 4
+
+  if (
+    base64.length === 0 ||
+    base64.length % 4 !== 0 ||
+    !/^[A-Za-z0-9+/]+={0,2}$/.test(base64) ||
+    base64.length > maxBase64Length
+  ) {
+    return null
+  }
+
+  const bytes = Buffer.from(base64, 'base64')
+
+  if (bytes.length < 33 || bytes.length > MAX_DIVIDER_PNG_BYTES) return null
+  if (!bytes.subarray(0, 8).equals(PNG_SIGNATURE)) return null
+  if (bytes.toString('ascii', 12, 16) !== 'IHDR') return null
+
+  const width = bytes.readUInt32BE(16)
+  const height = bytes.readUInt32BE(20)
+
+  if (
+    width < 1 ||
+    height < 1 ||
+    width > MAX_DIVIDER_PNG_DIMENSION ||
+    height > MAX_DIVIDER_PNG_DIMENSION
+  ) {
+    return null
+  }
+
+  return { bytes, width, height }
+}
+
+function getDividerDefaultPath(): string {
+  const fileName = `anikit-divider-${formatDateStamp(new Date())}.png`
+
+  try {
+    return join(app.getPath('documents'), fileName)
+  } catch (error) {
+    console.warn('[divider] Could not resolve the documents folder.', error)
+    return fileName
+  }
+}
+
+function registerDividerHandlers(): void {
+  ipcMain.handle(
+    DIVIDER_EXPORT_CHANNEL,
+    async (event, dataUrl: unknown): Promise<DividerExportResult> => {
+      try {
+        if (typeof dataUrl !== 'string') {
+          return { status: 'error', message: 'The divider image data is invalid.' }
+        }
+
+        const png = decodeDividerPng(dataUrl)
+
+        if (png === null) {
+          return { status: 'error', message: 'The divider image data is invalid.' }
+        }
+
+        const options: SaveDialogOptions = {
+          title: 'Export AniKit divider',
+          defaultPath: getDividerDefaultPath(),
+          filters: [{ name: 'PNG image', extensions: ['png'] }],
+          properties: ['createDirectory', 'showOverwriteConfirmation']
+        }
+        const owner = BrowserWindow.fromWebContents(event.sender)
+        const selection = owner
+          ? await dialog.showSaveDialog(owner, options)
+          : await dialog.showSaveDialog(options)
+
+        if (selection.canceled || !selection.filePath) return { status: 'canceled' }
+
+        const filePath =
+          extname(selection.filePath) === '' ? `${selection.filePath}.png` : selection.filePath
+
+        await fs.writeFile(filePath, png.bytes)
+
+        return { status: 'exported', filePath, width: png.width, height: png.height }
+      } catch (error) {
+        console.error('[divider] Could not export divider PNG.', error)
+        return { status: 'error', message: 'The divider PNG could not be written.' }
+      }
+    }
+  )
+}
+
 function createWindow(): void {
   Menu.setApplicationMenu(null)
 
@@ -487,6 +585,7 @@ function createWindow(): void {
 app.whenReady().then(() => {
   registerStorageHandlers()
   registerBackupHandlers()
+  registerDividerHandlers()
 
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.electron')
