@@ -1,0 +1,579 @@
+import { useEffect, useState } from 'react'
+import * as blockStore from '../store/blockStore'
+import * as linkStore from '../store/linkStore'
+import type { Link } from '../types/link'
+import Button from './Button'
+import './SettingsView.css'
+
+interface Notice {
+  kind: 'success' | 'error'
+  text: string
+}
+
+type BusyAction = 'add' | 'edit' | 'delete' | null
+
+function formatBlockCount(count: number): string {
+  return `${count} ${count === 1 ? 'block' : 'blocks'}`
+}
+
+function formatBlockVerb(count: number): string {
+  return count === 1 ? 'uses' : 'use'
+}
+
+function getErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error && error.message.trim() !== '' ? error.message : fallback
+}
+
+/** URLs in the link registry must be absolute http(s) URLs. */
+function isValidHttpUrl(value: string): boolean {
+  const trimmed = value.trim()
+
+  if (!trimmed) return false
+
+  try {
+    const url = new URL(trimmed)
+
+    return (url.protocol === 'http:' || url.protocol === 'https:') && url.hostname.length > 0
+  } catch {
+    return false
+  }
+}
+
+function getDeleteConfirmation(link: Link, usedBy: number): string {
+  const placeholder = `{{link:${link.name}}}`
+
+  if (usedBy === 0) {
+    return `Delete link "${link.name}"? 0 blocks use ${placeholder}. No placeholders will be affected.`
+  }
+
+  const subject = usedBy === 1 ? 'That block' : 'Those blocks'
+
+  return `Delete link "${link.name}"? ${formatBlockCount(usedBy)} ${formatBlockVerb(
+    usedBy
+  )} ${placeholder}. ${subject} will keep the ${placeholder} placeholder and it will no longer resolve.`
+}
+
+function getDeletedNotice(linkName: string, usedBy: number): string {
+  if (usedBy === 0) return `Deleted link "${linkName}".`
+
+  return usedBy === 1
+    ? `Deleted link "${linkName}". 1 block keeps an unresolved placeholder.`
+    : `Deleted link "${linkName}". ${usedBy} blocks keep unresolved placeholders.`
+}
+
+function countBlocksUsingLink(blocks: Array<{ body: string }>, linkName: string): number {
+  const placeholder = `{{link:${linkName}}}`
+
+  return blocks.filter((block) => block.body.includes(placeholder)).length
+}
+
+async function loadRegistry(): Promise<{
+  links: Link[]
+  usage: Record<string, number>
+}> {
+  const [links, blocks] = await Promise.all([linkStore.list(), blockStore.list()])
+  const usage: Record<string, number> = {}
+
+  for (const link of links) {
+    usage[link.name] = countBlocksUsingLink(blocks, link.name)
+  }
+
+  return { links, usage }
+}
+
+function SettingsView(): React.JSX.Element {
+  const [links, setLinks] = useState<Link[] | null>(null)
+  const [usage, setUsage] = useState<Record<string, number>>({})
+  const [notice, setNotice] = useState<Notice | null>(null)
+  const [busyAction, setBusyAction] = useState<BusyAction>(null)
+  const [adding, setAdding] = useState(false)
+  const [addName, setAddName] = useState('')
+  const [addUrl, setAddUrl] = useState('')
+  const [editingName, setEditingName] = useState<string | null>(null)
+  const [editName, setEditName] = useState('')
+  const [editUrl, setEditUrl] = useState('')
+  const [confirmingDeleteName, setConfirmingDeleteName] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+
+    const load = async (): Promise<void> => {
+      try {
+        const next = await loadRegistry()
+
+        if (cancelled) return
+
+        setLinks(next.links)
+        setUsage(next.usage)
+      } catch (error) {
+        console.error('[settings] Could not load links.', error)
+
+        if (cancelled) return
+
+        setLinks([])
+        setNotice({ kind: 'error', text: 'Could not load links.' })
+      }
+    }
+
+    void load()
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const refreshFromStore = async (): Promise<void> => {
+    const next = await loadRegistry()
+
+    setLinks(next.links)
+    setUsage(next.usage)
+  }
+
+  const handleOpenAdd = (): void => {
+    if (busyAction !== null) return
+
+    setNotice(null)
+    setEditingName(null)
+    setConfirmingDeleteName(null)
+
+    if (!adding) {
+      setAddName('')
+      setAddUrl('')
+      setAdding(true)
+    }
+  }
+
+  const handleCancelAdd = (): void => {
+    if (busyAction !== null) return
+
+    setAdding(false)
+    setAddName('')
+    setAddUrl('')
+    setNotice(null)
+  }
+
+  const handleAdd = async (): Promise<void> => {
+    if (busyAction !== null) return
+
+    const url = addUrl.trim()
+
+    if (!url) {
+      setNotice({ kind: 'error', text: 'Link URL is required.' })
+      return
+    }
+
+    if (!isValidHttpUrl(url)) {
+      setNotice({ kind: 'error', text: 'Enter a valid http(s) URL.' })
+      return
+    }
+
+    // Name normalization, emptiness and duplicate checks are intentionally left to linkStore.
+    setNotice(null)
+    setBusyAction('add')
+
+    try {
+      const created = await linkStore.create({ name: addName, url })
+
+      await refreshFromStore()
+      setAdding(false)
+      setAddName('')
+      setAddUrl('')
+      setNotice({ kind: 'success', text: `Added link with slug "${created.name}".` })
+    } catch (error) {
+      console.error('[settings] Could not add link.', error)
+      setNotice({ kind: 'error', text: getErrorMessage(error, 'Could not add link.') })
+    } finally {
+      setBusyAction(null)
+    }
+  }
+
+  const startEdit = (link: Link): void => {
+    if (busyAction !== null) return
+
+    setNotice(null)
+    setAdding(false)
+    setConfirmingDeleteName(null)
+    setEditingName(link.name)
+    setEditName(link.name)
+    setEditUrl(link.url)
+  }
+
+  const cancelEdit = (): void => {
+    if (busyAction !== null) return
+
+    setEditingName(null)
+    setEditName('')
+    setEditUrl('')
+    setNotice(null)
+  }
+
+  const handleEdit = async (link: Link): Promise<void> => {
+    if (busyAction !== null) return
+
+    const url = editUrl.trim()
+
+    if (!url) {
+      setNotice({ kind: 'error', text: 'Link URL is required.' })
+      return
+    }
+
+    if (!isValidHttpUrl(url)) {
+      setNotice({ kind: 'error', text: 'Enter a valid http(s) URL.' })
+      return
+    }
+
+    // linkStore.update handles slug normalization and duplicate-name errors.
+    setNotice(null)
+    setBusyAction('edit')
+
+    try {
+      const updated = await linkStore.update(link.name, { name: editName, url })
+
+      if (!updated) {
+        setNotice({
+          kind: 'error',
+          text: `Could not update link "${link.name}". The link no longer exists.`
+        })
+        return
+      }
+
+      await refreshFromStore()
+      setEditingName(null)
+      setEditName('')
+      setEditUrl('')
+      setNotice({ kind: 'success', text: `Updated link with slug "${updated.name}".` })
+    } catch (error) {
+      console.error('[settings] Could not update link.', error)
+      setNotice({ kind: 'error', text: getErrorMessage(error, 'Could not update link.') })
+    } finally {
+      setBusyAction(null)
+    }
+  }
+
+  const startDelete = (link: Link): void => {
+    if (busyAction !== null) return
+
+    setNotice(null)
+    setAdding(false)
+    setEditingName(null)
+    setConfirmingDeleteName(link.name)
+  }
+
+  const cancelDelete = (): void => {
+    if (busyAction !== null) return
+
+    setConfirmingDeleteName(null)
+  }
+
+  const handleDelete = async (link: Link): Promise<void> => {
+    if (busyAction !== null) return
+
+    const usedBy = usage[link.name] ?? 0
+
+    setNotice(null)
+    setBusyAction('delete')
+
+    try {
+      const removed = await linkStore.remove(link.name)
+
+      if (!removed) {
+        setNotice({
+          kind: 'error',
+          text: `Could not delete link "${link.name}". The link may no longer exist.`
+        })
+        return
+      }
+
+      setConfirmingDeleteName(null)
+      await refreshFromStore()
+      setNotice({ kind: 'success', text: getDeletedNotice(link.name, usedBy) })
+    } catch (error) {
+      console.error('[settings] Could not delete link.', error)
+      setNotice({ kind: 'error', text: getErrorMessage(error, 'Could not delete link.') })
+    } finally {
+      setBusyAction(null)
+    }
+  }
+
+  const rowBusy = busyAction !== null
+
+  return (
+    <section className="settings-view" aria-labelledby="settings-title">
+      <header className="settings-view__header">
+        <h2 id="settings-title" className="settings-view__title">
+          Settings
+        </h2>
+        <p className="settings-view__subtitle">
+          Manage the link registry used by your blocks&apos; link placeholders.
+        </p>
+      </header>
+
+      {notice && (
+        <p
+          className={`settings-view__notice settings-view__notice--${notice.kind}`}
+          role={notice.kind === 'error' ? 'alert' : 'status'}
+        >
+          {notice.text}
+        </p>
+      )}
+
+      <section className="settings-view__panel" aria-labelledby="links-title">
+        <div className="settings-view__panel-header">
+          <div className="settings-view__panel-heading">
+            <h3 id="links-title" className="settings-view__panel-title">
+              Links
+            </h3>
+            <p className="settings-view__panel-description">
+              Reference a link by writing <code>{'{{link:name}}'}</code> in a block body. Links are
+              resolved when you copy a block from the editor.
+            </p>
+          </div>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={handleOpenAdd}
+            disabled={rowBusy || links === null}
+          >
+            Add link
+          </Button>
+        </div>
+
+        {adding && (
+          <form
+            className="settings-view__form"
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault()
+              void handleAdd()
+            }}
+          >
+            <div className="settings-view__form-heading">
+              <h4 className="settings-view__form-title">Add link</h4>
+              <p className="settings-view__form-subtitle">
+                Names are normalized to a slug when saved (for example, “My Discord” becomes
+                “my-discord”).
+              </p>
+            </div>
+
+            <div className="settings-view__form-grid">
+              <div className="settings-view__field">
+                <label htmlFor="link-add-name" className="settings-view__field-label">
+                  Name
+                </label>
+                <input
+                  id="link-add-name"
+                  className="settings-view__input"
+                  type="text"
+                  value={addName}
+                  onChange={(event) => setAddName(event.target.value)}
+                  placeholder="e.g. Discord server"
+                  autoFocus
+                  disabled={busyAction === 'add'}
+                />
+              </div>
+
+              <div className="settings-view__field">
+                <label htmlFor="link-add-url" className="settings-view__field-label">
+                  URL
+                </label>
+                <input
+                  id="link-add-url"
+                  className="settings-view__input"
+                  type="text"
+                  inputMode="url"
+                  value={addUrl}
+                  onChange={(event) => setAddUrl(event.target.value)}
+                  placeholder="https://example.com/page"
+                  disabled={busyAction === 'add'}
+                />
+              </div>
+            </div>
+
+            <div className="settings-view__form-actions">
+              <Button variant="ghost" onClick={handleCancelAdd} disabled={rowBusy}>
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                onClick={() => void handleAdd()}
+                loading={busyAction === 'add'}
+                disabled={rowBusy && busyAction !== 'add'}
+              >
+                Save link
+              </Button>
+            </div>
+          </form>
+        )}
+
+        {links === null ? (
+          <p className="settings-view__loading" role="status">
+            Loading links…
+          </p>
+        ) : links.length === 0 ? (
+          <div className="settings-view__empty">
+            <p className="settings-view__empty-title">No links yet</p>
+            <p className="settings-view__empty-text">
+              Use Add link to create your first link placeholder.
+            </p>
+          </div>
+        ) : (
+          <ul className="settings-view__link-list">
+            {links.map((link) => {
+              const usedBy = usage[link.name] ?? 0
+              const isEditing = editingName === link.name
+              const isConfirmingDelete = confirmingDeleteName === link.name
+
+              return (
+                <li key={link.id} className="settings-view__link-row" data-link-name={link.name}>
+                  {isEditing ? (
+                    <form
+                      className="settings-view__form settings-view__form--inline"
+                      noValidate
+                      onSubmit={(event) => {
+                        event.preventDefault()
+                        void handleEdit(link)
+                      }}
+                    >
+                      <div className="settings-view__form-heading">
+                        <h4 className="settings-view__form-title">Edit link</h4>
+                      </div>
+
+                      <div className="settings-view__form-grid">
+                        <div className="settings-view__field">
+                          <label
+                            htmlFor={`link-edit-name-${link.id}`}
+                            className="settings-view__field-label"
+                          >
+                            Name
+                          </label>
+                          <input
+                            id={`link-edit-name-${link.id}`}
+                            className="settings-view__input"
+                            type="text"
+                            aria-label={`Edit name for ${link.name}`}
+                            value={editName}
+                            onChange={(event) => setEditName(event.target.value)}
+                            autoFocus
+                            disabled={busyAction === 'edit'}
+                          />
+                        </div>
+
+                        <div className="settings-view__field">
+                          <label
+                            htmlFor={`link-edit-url-${link.id}`}
+                            className="settings-view__field-label"
+                          >
+                            URL
+                          </label>
+                          <input
+                            id={`link-edit-url-${link.id}`}
+                            className="settings-view__input"
+                            type="text"
+                            inputMode="url"
+                            aria-label={`Edit URL for ${link.name}`}
+                            value={editUrl}
+                            onChange={(event) => setEditUrl(event.target.value)}
+                            disabled={busyAction === 'edit'}
+                          />
+                        </div>
+                      </div>
+
+                      <p className="settings-view__hint">
+                        Renaming changes the slug. Existing placeholders that use the old name stay
+                        in block bodies and stop resolving.
+                      </p>
+
+                      <div className="settings-view__form-actions">
+                        <Button variant="ghost" onClick={cancelEdit} disabled={rowBusy}>
+                          Cancel
+                        </Button>
+                        <Button
+                          variant="primary"
+                          onClick={() => void handleEdit(link)}
+                          loading={busyAction === 'edit'}
+                          disabled={rowBusy && busyAction !== 'edit'}
+                        >
+                          Save link
+                        </Button>
+                      </div>
+                    </form>
+                  ) : (
+                    <>
+                      <div className="settings-view__link-top">
+                        <div className="settings-view__link-main">
+                          <div className="settings-view__link-heading">
+                            <code className="settings-view__link-name">{link.name}</code>
+                            <span className="settings-view__link-usage">
+                              used by {formatBlockCount(usedBy)}
+                            </span>
+                          </div>
+                          <p className="settings-view__link-url">{link.url}</p>
+                        </div>
+
+                        {!isConfirmingDelete && (
+                          <div className="settings-view__link-actions">
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              aria-label={`Edit ${link.name}`}
+                              onClick={() => startEdit(link)}
+                              disabled={rowBusy}
+                            >
+                              Edit
+                            </Button>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              aria-label={`Delete ${link.name}`}
+                              onClick={() => startDelete(link)}
+                              disabled={rowBusy}
+                            >
+                              Delete
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+
+                      {isConfirmingDelete && (
+                        <div
+                          className="settings-view__confirm"
+                          role="group"
+                          aria-label={`Confirm delete ${link.name}`}
+                        >
+                          <p className="settings-view__confirm-text">
+                            {getDeleteConfirmation(link, usedBy)}
+                          </p>
+                          <div className="settings-view__confirm-actions">
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={cancelDelete}
+                              disabled={rowBusy}
+                            >
+                              Keep
+                            </Button>
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              onClick={() => void handleDelete(link)}
+                              loading={busyAction === 'delete'}
+                              disabled={rowBusy && busyAction !== 'delete'}
+                            >
+                              Delete
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
+    </section>
+  )
+}
+
+export default SettingsView

@@ -19,6 +19,12 @@ It is aimed at people who write AniList-flavoured markdown, reuse quotes, “ban
 - Rename a category label inline (its key does not change), change its accent using the existing category accent tokens or a custom color, or delete it after confirming how many blocks will move to the other category.
 - The built-in Other category is read-only and cannot be renamed or deleted.
 
+### Settings and links
+
+- Settings contains the link registry. Add a link with a name and URL; the store normalizes names to slugs (for example, “My Discord” becomes “my-discord”) and rejects duplicate names.
+- Each row shows the slug, URL, and how many blocks currently contain `{{link:<name>}}`. Edit a link’s name or URL inline, or delete it after a confirmation that explains how many blocks will keep the placeholder. Deleting a link leaves block bodies unchanged; the placeholder simply stops resolving.
+- URLs must be absolute http(s) URLs. Link changes take effect immediately for editor Copy, which resolves placeholders when you copy.
+
 ### AniList markdown editor
 
 - Formatting toolbar for the Body field: Bold, Italic, Strikethrough, Spoiler, Center, Header, Quote, Link, Image, Image %, YouTube, and WebM. Buttons wrap or insert AniList-flavoured syntax around the current selection.
@@ -94,7 +100,6 @@ There is no automated test runner or CI configuration committed yet.
 ## Known limitations
 
 - **No AniList API integration yet.** AniKit does not sign in to AniList, fetch lists, or publish posts. Remote HTTPS images referenced in content are loaded by the Electron renderer for previews, but the app makes no AniList API calls.
-- **No link-registry UI yet.** `{{link:name}}` resolves in editor Copy when a matching link exists in the data (links can arrive through a backup import), but there is no interface for creating or editing links.
 - **No routing, full post assembly, or bulk export yet.** Library cards show a plain-text, three-line preview rather than rendered markdown.
 - **Dividers are not saved.** Divider settings are local to the view and reset when you leave it; there are no saved presets. The label uses the system font (no font picker), the gradient is a single-colour fade, and decoration colour uses either the line colour or one custom colour.
 - **GIF Maker limits.** GIFs are always 24 frames (no FPS or duration control); transparency is 1-bit, so semi-transparent source pixels become fully transparent or opaque at the 50% alpha threshold; frame delays are rounded to 10 ms; “Match source” is capped at 2048 px on the long side; exports over 1,600,000 output pixels are refused; only one source image is used at a time; animated GIF uploads are frozen to a single frame; and GIF Maker settings are not saved. Encoding runs in the renderer and large outputs can take a moment.
