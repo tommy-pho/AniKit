@@ -24,6 +24,7 @@
     "@electron-toolkit/preload": "^3.0.2",
     "@electron-toolkit/utils": "^4.0.0",
     "dompurify": "^3.5.2",
+    "gifenc": "^1.0.3",
     "marked": "^18.4.4"
   },
   "devDependencies": {

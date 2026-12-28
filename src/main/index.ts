@@ -1,7 +1,7 @@
 import { app, shell, BrowserWindow, Menu, ipcMain, dialog } from 'electron'
 import type { OpenDialogOptions, SaveDialogOptions } from 'electron'
 import { promises as fs } from 'fs'
-import { dirname, extname, join } from 'path'
+import { basename, dirname, extname, join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import {
@@ -23,6 +23,7 @@ import type {
 import type { Category } from '../renderer/src/types/category'
 import { CATEGORY_METADATA } from '../renderer/src/types/categories'
 import type { DividerExportResult } from '../renderer/src/types/divider'
+import type { GifExportResult, GifSourcePickResult } from '../renderer/src/types/gifMaker'
 import type { Link } from '../renderer/src/types/link'
 
 const BLOCKS_FILE_NAME = 'anikit-blocks.json'
@@ -37,6 +38,8 @@ const BACKUP_PREPARE_CHANNEL = 'backup:prepare-import'
 const BACKUP_IMPORT_CHANNEL = 'backup:import'
 const BACKUP_CANCEL_CHANNEL = 'backup:cancel-import'
 const DIVIDER_EXPORT_CHANNEL = 'divider:export-png'
+const GIF_PICK_SOURCE_CHANNEL = 'gif:pick-source'
+const GIF_EXPORT_CHANNEL = 'gif:export'
 
 // Existing dev profiles keep the previous seed until the JSON file (and legacy
 // "anikit.blocks" localStorage key, if present) is cleared. Seeding never rewrites existing blocks.
@@ -543,6 +546,164 @@ function registerDividerHandlers(): void {
   )
 }
 
+const GIF_SOURCE_MIME_TYPES: Record<string, string> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif'
+}
+const GIF_SOURCE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif']
+const MAX_GIF_SOURCE_BYTES = 20 * 1024 * 1024
+const GIF_DATA_URL_PREFIX = 'data:image/gif;base64,'
+const MAX_GIF_BYTES = 32 * 1024 * 1024
+const MAX_GIF_DIMENSION = 4096
+
+function getGifDefaultPath(): string {
+  const fileName = `anikit-anim-${formatDateStamp(new Date())}.gif`
+
+  try {
+    return join(app.getPath('documents'), fileName)
+  } catch (error) {
+    console.warn('[gif] Could not resolve the documents folder.', error)
+    return fileName
+  }
+}
+
+function decodeGifDataUrl(
+  dataUrl: string
+): { bytes: Buffer; width: number; height: number } | null {
+  if (!dataUrl.startsWith(GIF_DATA_URL_PREFIX)) return null
+
+  const base64 = dataUrl.slice(GIF_DATA_URL_PREFIX.length)
+  const maxBase64Length = Math.ceil((MAX_GIF_BYTES * 4) / 3) + 4
+
+  if (
+    base64.length === 0 ||
+    base64.length % 4 !== 0 ||
+    !/^[A-Za-z0-9+/]+={0,2}$/.test(base64) ||
+    base64.length > maxBase64Length
+  ) {
+    return null
+  }
+
+  const bytes = Buffer.from(base64, 'base64')
+
+  if (bytes.length < 14 || bytes.length > MAX_GIF_BYTES) return null
+
+  const signature = bytes.toString('ascii', 0, 6)
+
+  if (signature !== 'GIF87a' && signature !== 'GIF89a') return null
+
+  const width = bytes.readUInt16LE(6)
+  const height = bytes.readUInt16LE(8)
+
+  if (width < 1 || height < 1 || width > MAX_GIF_DIMENSION || height > MAX_GIF_DIMENSION) {
+    return null
+  }
+
+  return { bytes, width, height }
+}
+
+function registerGifHandlers(): void {
+  ipcMain.handle(GIF_PICK_SOURCE_CHANNEL, async (event): Promise<GifSourcePickResult> => {
+    try {
+      const options: OpenDialogOptions = {
+        title: 'Choose a source image',
+        properties: ['openFile'],
+        filters: [{ name: 'Images', extensions: GIF_SOURCE_EXTENSIONS }]
+      }
+      const owner = BrowserWindow.fromWebContents(event.sender)
+      const selection = owner
+        ? await dialog.showOpenDialog(owner, options)
+        : await dialog.showOpenDialog(options)
+
+      if (selection.canceled || selection.filePaths.length === 0) return { status: 'canceled' }
+
+      const filePath = selection.filePaths[0]
+      const mimeType = GIF_SOURCE_MIME_TYPES[extname(filePath).toLowerCase()]
+
+      if (mimeType === undefined) {
+        return { status: 'error', message: 'The selected file is not a supported image.' }
+      }
+
+      let fileSize: number
+
+      try {
+        const stats = await fs.stat(filePath)
+
+        if (!stats.isFile()) {
+          return { status: 'error', message: 'The selected image could not be read.' }
+        }
+
+        fileSize = stats.size
+      } catch {
+        return { status: 'error', message: 'The selected image could not be read.' }
+      }
+
+      if (fileSize > MAX_GIF_SOURCE_BYTES) {
+        return { status: 'error', message: 'The selected image is too large.' }
+      }
+
+      let bytes: Buffer
+
+      try {
+        bytes = await fs.readFile(filePath)
+      } catch {
+        return { status: 'error', message: 'The selected image could not be read.' }
+      }
+
+      return {
+        status: 'loaded',
+        filePath,
+        fileName: basename(filePath),
+        mimeType,
+        dataUrl: `data:${mimeType};base64,${bytes.toString('base64')}`
+      }
+    } catch (error) {
+      console.error('[gif] Could not read source image.', error)
+      return { status: 'error', message: 'The selected image could not be read.' }
+    }
+  })
+
+  ipcMain.handle(GIF_EXPORT_CHANNEL, async (event, dataUrl: unknown): Promise<GifExportResult> => {
+    try {
+      if (typeof dataUrl !== 'string') {
+        return { status: 'error', message: 'The GIF image data is invalid.' }
+      }
+
+      const gif = decodeGifDataUrl(dataUrl)
+
+      if (gif === null) {
+        return { status: 'error', message: 'The GIF image data is invalid.' }
+      }
+
+      const options: SaveDialogOptions = {
+        title: 'Export AniKit GIF',
+        defaultPath: getGifDefaultPath(),
+        filters: [{ name: 'GIF image', extensions: ['gif'] }],
+        properties: ['createDirectory', 'showOverwriteConfirmation']
+      }
+      const owner = BrowserWindow.fromWebContents(event.sender)
+      const selection = owner
+        ? await dialog.showSaveDialog(owner, options)
+        : await dialog.showSaveDialog(options)
+
+      if (selection.canceled || !selection.filePath) return { status: 'canceled' }
+
+      const filePath =
+        extname(selection.filePath) === '' ? `${selection.filePath}.gif` : selection.filePath
+
+      await fs.writeFile(filePath, gif.bytes)
+
+      return { status: 'exported', filePath, width: gif.width, height: gif.height }
+    } catch (error) {
+      console.error('[gif] Could not export GIF.', error)
+      return { status: 'error', message: 'The GIF file could not be written.' }
+    }
+  })
+}
+
 function createWindow(): void {
   Menu.setApplicationMenu(null)
 
@@ -586,6 +747,7 @@ app.whenReady().then(() => {
   registerStorageHandlers()
   registerBackupHandlers()
   registerDividerHandlers()
+  registerGifHandlers()
 
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.electron')

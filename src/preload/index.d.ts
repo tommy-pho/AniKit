@@ -7,6 +7,7 @@ import type {
 import type { ContentBlock } from '../renderer/src/types/block'
 import type { Category } from '../renderer/src/types/category'
 import type { DividerExportResult } from '../renderer/src/types/divider'
+import type { GifExportResult, GifSourcePickResult } from '../renderer/src/types/gifMaker'
 import type { Link } from '../renderer/src/types/link'
 
 export interface AnikitApi {
@@ -21,6 +22,8 @@ export interface AnikitApi {
   importBackup: (token: string) => Promise<BackupImportResult>
   cancelImport: (token: string) => Promise<void>
   exportDividerPng: (dataUrl: string) => Promise<DividerExportResult>
+  pickGifSource: () => Promise<GifSourcePickResult>
+  exportGif: (dataUrl: string) => Promise<GifExportResult>
 }
 
 declare global {
