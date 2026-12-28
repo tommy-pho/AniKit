@@ -304,16 +304,36 @@ function configurePurifier(): void {
 
     const tagName = node.tagName.toLowerCase()
     const style = node.getAttribute('style')
+    let imageWidth: number | null = null
 
-    if (style !== null) {
-      const widthMatch = tagName === 'img' ? /^width:\s*(\d{1,3})%\s*;?$/i.exec(style.trim()) : null
+    if (tagName === 'img') {
+      if (style !== null) {
+        const widthMatch = /^width:\s*(\d{1,3})%\s*;?$/i.exec(style.trim())
 
-      if (widthMatch) {
-        const width = Math.min(100, Math.max(0, Number(widthMatch[1])))
-        node.setAttribute('style', `width: ${width}%`)
+        if (widthMatch) {
+          imageWidth = Math.min(100, Math.max(0, Number(widthMatch[1])))
+        } else {
+          node.removeAttribute('style')
+        }
+      }
+
+      if (imageWidth === null) {
+        const widthAttribute = node.getAttribute('width')
+        const widthMatch =
+          widthAttribute === null ? null : /^\s*(\d{1,3})%\s*$/.exec(widthAttribute)
+
+        if (widthMatch) {
+          imageWidth = Math.min(100, Math.max(0, Number(widthMatch[1])))
+        }
+      }
+
+      if (imageWidth !== null) {
+        node.setAttribute('style', `width: ${imageWidth}%`)
       } else {
         node.removeAttribute('style')
       }
+    } else {
+      node.removeAttribute('style')
     }
 
     if (tagName === 'a') {
@@ -372,7 +392,10 @@ function convertHrefLessAnchorsToHighlights(html: string): string {
   for (const anchor of [...parsed.body.querySelectorAll('a')]) {
     const href = anchor.getAttribute('href')
 
-    if (href !== null && href.trim() !== '') continue
+    if (href !== null && href.trim() !== '') {
+      if (anchor.querySelector('img') !== null) anchor.classList.add('anikit-image-link')
+      continue
+    }
     if (
       (anchor.textContent ?? '').trim() === '' ||
       anchor.querySelector(BLOCK_LEVEL_SELECTOR) !== null

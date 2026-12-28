@@ -272,6 +272,28 @@
   color: var(--accent-active);
 }
 
+.anikit-preview a[href].anikit-image-link {
+  text-decoration: none;
+}
+
+.anikit-preview a[href].anikit-image-link img {
+  display: inline-block;
+  border-radius: var(--radius);
+  transition:
+    box-shadow var(--transition-fast),
+    filter var(--transition-fast);
+}
+
+.anikit-preview a[href].anikit-image-link:hover img {
+  box-shadow: var(--shadow-control-md);
+  filter: brightness(1.05);
+}
+
+.anikit-preview a[href].anikit-image-link:focus-visible img {
+  outline: var(--focus-ring-width) solid var(--accent);
+  outline-offset: var(--focus-ring-offset);
+}
+
 .anikit-preview .anikit-highlight {
   padding: 0 var(--space-1);
   border-radius: var(--radius);
