@@ -236,14 +236,17 @@
 }
 
 .anikit-preview h1 {
-  font-size: var(--font-size-xl);
+  font-size: 2em;
 }
 
 .anikit-preview h2 {
-  font-size: var(--font-size-lg);
+  font-size: 1.5em;
 }
 
-.anikit-preview h3,
+.anikit-preview h3 {
+  font-size: 1.25em;
+}
+
 .anikit-preview h4,
 .anikit-preview h5,
 .anikit-preview h6 {
