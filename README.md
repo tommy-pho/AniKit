@@ -13,6 +13,12 @@ It is aimed at people who write AniList-flavoured markdown, reuse quotes, “ban
 - Add, edit, duplicate, and delete blocks; Copy resolves `{{link:name}}` placeholders from the local link registry when a matching link exists (unknown placeholders stay unchanged).
 - Categories come from the local JSON data. Six defaults ship with the app (QOTD, Banger, Anime Review, Manga Review, Divider, Other); custom categories are supported by the data layer and can come in through a backup import.
 
+### Categories
+
+- Manage Library categories from the Categories section: add a category with a label, optional description, and accent color; the generated key is shown after creation and stays stable.
+- Rename a category label inline (its key does not change), change its accent using the existing category accent tokens or a custom color, or delete it after confirming how many blocks will move to the other category.
+- The built-in Other category is read-only and cannot be renamed or deleted.
+
 ### AniList markdown editor
 
 - Formatting toolbar for the Body field: Bold, Italic, Strikethrough, Spoiler, Center, Header, Quote, Link, Image, Image %, YouTube, and WebM. Buttons wrap or insert AniList-flavoured syntax around the current selection.
@@ -88,7 +94,6 @@ There is no automated test runner or CI configuration committed yet.
 ## Known limitations
 
 - **No AniList API integration yet.** AniKit does not sign in to AniList, fetch lists, or publish posts. Remote HTTPS images referenced in content are loaded by the Electron renderer for previews, but the app makes no AniList API calls.
-- **No Categories management UI yet.** Categories exist in the data layer and drive the Library filter chips, but there is no screen to add, rename, or remove them.
 - **No link-registry UI yet.** `{{link:name}}` resolves in editor Copy when a matching link exists in the data (links can arrive through a backup import), but there is no interface for creating or editing links.
 - **No routing, full post assembly, or bulk export yet.** Library cards show a plain-text, three-line preview rather than rendered markdown.
 - **Dividers are not saved.** Divider settings are local to the view and reset when you leave it; there are no saved presets. The label uses the system font (no font picker), the gradient is a single-colour fade, and decoration colour uses either the line colour or one custom colour.

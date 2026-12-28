@@ -4,6 +4,7 @@ import brandLogo from './assets/anikit-logo-transparent.png'
 import BlockEditor from './components/BlockEditor'
 import BlockGrid from './components/BlockGrid'
 import Button from './components/Button'
+import CategoriesView from './components/CategoriesView'
 import CategoryFilter, { type CategoryFilterValue } from './components/CategoryFilter'
 import DividersView from './components/DividersView'
 import GifMakerView from './components/GifMakerView'
@@ -58,6 +59,11 @@ function App(): React.JSX.Element {
   const openEditEditor = (block: ContentBlock): void => setEditorTarget({ mode: 'edit', block })
   const closeEditor = (): void => setEditorTarget(null)
   const refreshLibrary = (): void => setLibraryRevision((revision) => revision + 1)
+  const handleCategoriesChanged = (removedKey?: string): void => {
+    if (removedKey !== undefined && activeCategory === removedKey) setActiveCategory('all')
+    setLibraryRevision((revision) => revision + 1)
+    setFilterRevision((revision) => revision + 1)
+  }
   const defaultEditorCategory = activeCategory === 'all' ? 'other' : activeCategory
   const hasPendingImport = pendingImport !== null
   const exportLoading = backupBusy === 'export'
@@ -286,6 +292,8 @@ function App(): React.JSX.Element {
               onAddBlock={openCreateEditor}
             />
           </section>
+        ) : activeSection === 'Categories' ? (
+          <CategoriesView onCategoriesChanged={handleCategoriesChanged} />
         ) : activeSection === 'Dividers' ? (
           <DividersView />
         ) : activeSection === 'GIF Maker' ? (
@@ -299,7 +307,7 @@ function App(): React.JSX.Element {
 
       {activeSection === 'Library' && editorTarget && (
         <BlockEditor
-          key={editorTarget.mode === 'edit' ? editorTarget.block.id : 'new-block'}
+          key={`${editorTarget.mode === 'edit' ? editorTarget.block.id : 'new-block'}:${filterRevision}`}
           block={editorTarget.mode === 'edit' ? editorTarget.block : null}
           defaultCategory={defaultEditorCategory}
           onClose={closeEditor}
