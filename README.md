@@ -1,34 +1,104 @@
-# anikit
+# AniKit
 
-An Electron application with React and TypeScript
+AniKit is a lightweight desktop toolkit for anime and manga bloggers who want to keep reusable post building blocks in one place and export them in ready-to-use formats. It runs locally as an Electron app and does not publish posts or call the AniList API.
 
-## Recommended IDE Setup
+It is aimed at people who write AniList-flavoured markdown, reuse quotes, “bangers,” reviews, dividers, and GIFs, and want a simple library instead of hunting through old posts.
 
-- [VSCode](https://code.visualstudio.com/) + [ESLint](https://marketplace.visualstudio.com/items?itemName=dbaeumer.vscode-eslint) + [Prettier](https://marketplace.visualstudio.com/items?itemName=esbenp.prettier-vscode)
+## Features
 
-## Project Setup
+### Library
 
-### Install
+- Save content blocks with a title, category, tags, and raw body.
+- Filter by category and search titles, bodies, and tags (case-insensitive).
+- Add, edit, duplicate, and delete blocks; Copy resolves `{{link:name}}` placeholders from the local link registry when a matching link exists (unknown placeholders stay unchanged).
+- Categories come from the local JSON data. Six defaults ship with the app (QOTD, Banger, Anime Review, Manga Review, Divider, Other); custom categories are supported by the data layer and can come in through a backup import.
+
+### AniList markdown editor
+
+- Formatting toolbar for the Body field: Bold, Italic, Strikethrough, Spoiler, Center, Header, Quote, Link, Image, Image %, YouTube, and WebM. Buttons wrap or insert AniList-flavoured syntax around the current selection.
+- Toggleable live preview (on by default) that renders `__bold__`, `_italic_`, `~~strikethrough~~`, `~!spoiler!~`, `~~~centered~~~`, headers, quotes, links, `imgNN%(url)`, `youtube(url)`, `webm(url)`, and safe raw HTML such as `<a>` and `<img>`.
+- The preview is sanitized: scripts, event-handler attributes, and `javascript:` URLs are removed from the preview only; the stored draft stays verbatim.
+- Spoilers stay hidden until hovered, clicked, or toggled with the keyboard. YouTube and WebM syntax render as safe link cards, not embedded players.
+- Saving writes the raw AniList markdown body; rendered preview HTML is never written back to the block.
+- Remote HTTPS images in content are allowed by the Content-Security-Policy; remote scripts are not.
+
+### Dividers
+
+- Line divider designer with width and height in pixels (default 1200 × 120; 64–4096 × 24–1024).
+- Token-based colour swatches plus a custom colour input.
+- Styles: Solid, Dashed, Dotted, Double, Gradient.
+- Decorations: centered text label, end caps (circle, diamond, star), and an optional SVG center icon (heart, sparkle, star). Decoration colour can follow the line colour or use a separate colour.
+- Live preview on a transparency checkerboard; exports a transparent PNG at the exact chosen dimensions through a native save dialog.
+
+### GIF Maker
+
+- Upload one PNG, JPG/JPEG, WebP, or GIF image (animated GIF sources are snapshotted to a single frame).
+- Animations: Float, Bounce, Spin, Pulse, Shake.
+- Speed 0.25×–2× and intensity Small/Medium/Large.
+- Output size: Match source (long side up to 2048 px) or Max 256 / 512 / 1024 (shrinks only, never upscales).
+- Live animation preview on a checkerboard.
+- Export a looping (infinite) transparent GIF at the chosen canvas size. Each GIF uses 24 frames.
+
+### Backup and restore
+
+- Export all blocks, categories, and links to a JSON backup file.
+- Import a backup file after validation: AniKit shows the current and imported block/category/link counts and replaces the whole library only after you confirm.
+- The live data file keeps the shape `{ blocks, categories, links }` in the app's Electron user-data folder (`anikit-blocks.json`). It is plain, local JSON.
+
+## Requirements
+
+- Node.js and npm. The project was developed with Node 26.15.1 and npm 12.2.3; Electron and the other tooling are installed through npm.
+- Windows is the only platform exercised so far. macOS and Linux packaging is untested.
+
+## Getting started
 
 ```bash
-$ npm install
+npm install
+npm run dev
 ```
 
-### Development
-
-```bash
-$ npm run dev
-```
+`npm run dev` starts the Vite dev server and the Electron app. The window title is **AniKit**.
 
 ### Build
 
 ```bash
-# For windows
-$ npm run build:win
-
-# For macOS
-$ npm run build:mac
-
-# For Linux
-$ npm run build:linux
+npm run build
 ```
+
+This type-checks the project and builds the main, preload, and renderer bundles into `out/`. `npm run start` previews the built app. Packaging scripts (`npm run build:win`, `build:mac`, `build:linux`) exist, but installers have not been validated across platforms.
+
+### Optional checks
+
+```bash
+npm run typecheck
+npm run lint
+npx prettier --check src package.json electron-builder.yml
+```
+
+There is no automated test runner or CI configuration committed yet.
+
+## Project layout
+
+- `src/main/` — Electron main process: window creation, JSON store and backup/divider/GIF file IPC, native dialogs.
+- `src/preload/` — typed bridge exposed to the renderer as `window.api`.
+- `src/renderer/src/` — React UI: `App.tsx`, the Library and editor components, the `markdown/` editor/preview modules, `dividers/`, `gif/`, and plain async stores for blocks, categories, and links.
+- `src/renderer/index.html` — strict Content-Security-Policy (`default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:`).
+- `electron-builder.yml` — packaging metadata (appId `com.anikit.app`, product name AniKit, icons).
+
+## Known limitations
+
+- **No AniList API integration yet.** AniKit does not sign in to AniList, fetch lists, or publish posts. Remote HTTPS images referenced in content are loaded by the Electron renderer for previews, but the app makes no AniList API calls.
+- **No Categories management UI yet.** Categories exist in the data layer and drive the Library filter chips, but there is no screen to add, rename, or remove them.
+- **No link-registry UI yet.** `{{link:name}}` resolves in editor Copy when a matching link exists in the data (links can arrive through a backup import), but there is no interface for creating or editing links.
+- **No routing, full post assembly, or bulk export yet.** Library cards show a plain-text, three-line preview rather than rendered markdown.
+- **Dividers are not saved.** Divider settings are local to the view and reset when you leave it; there are no saved presets. The label uses the system font (no font picker), the gradient is a single-colour fade, and decoration colour uses either the line colour or one custom colour.
+- **GIF Maker limits.** GIFs are always 24 frames (no FPS or duration control); transparency is 1-bit, so semi-transparent source pixels become fully transparent or opaque at the 50% alpha threshold; frame delays are rounded to 10 ms; “Match source” is capped at 2048 px on the long side; exports over 1,600,000 output pixels are refused; only one source image is used at a time; animated GIF uploads are frozen to a single frame; and GIF Maker settings are not saved. Encoding runs in the renderer and large outputs can take a moment.
+- **Editor polish.** There is no focus trap or Escape-to-close, blank titles can be saved, concurrent edits are not reconciled, and Image % uses a blocking prompt for the percentage.
+- **Backup scope.** Backups are manual, plain JSON, not encrypted, and there is no cloud sync or scheduled export. Import validates array shapes and item field types but not uniqueness or cross-reference integrity. Backup and divider/GIF save dialogs have only been exercised with stubbed native dialogs in automated checks.
+- **Output scope.** Exports are AniList-flavoured markdown text, divider PNGs, and GIFs intended to be pasted into your own posts; AniKit does not render or publish a finished blog post.
+- **Dependency audit.** `npm audit` currently reports 10 advisories (6 moderate, 4 high) in the dev-only `electron-builder` toolchain (transitive `tar`, `minimatch`, and `semver`); production dependencies report 0 with `npm audit --omit=dev`. They have no safe in-range fix and would require breaking upgrades of the build tooling.
+- **Unverified platforms.** macOS and Linux builds, installers, and hardware/OS combinations beyond the Windows development machine have not been validated. Auto-update is not configured (no publish server yet).
+
+## License
+
+MIT — see [LICENSE](LICENSE).
