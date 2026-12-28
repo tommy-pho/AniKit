@@ -17,6 +17,8 @@
   --text-disabled: #94a3b8;
   --text-on-accent: #ffffff;
   --brand-surface: #1e2730;
+  --overlay-backdrop: rgb(15 23 42 / 0.35);
+  --feedback-error: #b91c1c;
   --accent: #2563eb;
   --accent-hover: #1d4ed8;
   --accent-active: #1e40af;

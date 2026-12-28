@@ -120,9 +120,3 @@
   font-size: var(--font-size-md);
   line-height: var(--line-height-normal);
 }
-
-.block-grid-empty__message {
-  color: var(--text-muted);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
-}

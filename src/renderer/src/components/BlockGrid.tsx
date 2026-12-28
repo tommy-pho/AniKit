@@ -9,6 +9,9 @@ import './BlockGrid.css'
 
 interface BlockGridProps {
   category: CategoryFilterValue
+  searchQuery: string
+  onEditBlock: (block: ContentBlock) => void
+  onAddBlock: () => void
 }
 
 const RELATIVE_DATE_FORMATTER = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
@@ -60,6 +63,28 @@ function decodeHtmlEntities(text: string): string {
   })
 }
 
+function stripMarkdownEmphasis(text: string): string {
+  const urls: string[] = []
+  const protectedText = text.replace(/\bhttps?:\/\/[^\s<>]+/gi, (url) => {
+    urls.push(url)
+    return `\uE000${urls.length - 1}\uE000`
+  })
+
+  let cleaned = protectedText
+  let previous = ''
+
+  while (cleaned !== previous) {
+    previous = cleaned
+    cleaned = cleaned.replace(/(^|[^\w])([*_~]{1,3})(?=\S)([^\n]*?\S)\2(?=$|[^\w])/g, '$1$3')
+  }
+
+  cleaned = cleaned.replace(/[*~]+/g, '')
+
+  return cleaned.replace(/\uE000(\d+)\uE000/g, (match, index: string) => {
+    return urls[Number(index)] ?? match
+  })
+}
+
 function getBodyPreview(body: string): string {
   const plainText = body
     .replace(/<!--[\s\S]*?-->/g, '\n')
@@ -74,9 +99,8 @@ function getBodyPreview(body: string): string {
     .replace(/^\s{0,3}([-*+]|\d+\.)\s+/gm, '')
     .replace(/^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/gm, '')
     .replace(/`([^`]*)`/g, '$1')
-    .replace(/[*_~]+/g, '')
 
-  return decodeHtmlEntities(plainText)
+  return decodeHtmlEntities(stripMarkdownEmphasis(plainText))
     .split(/\r?\n/)
     .map((line) => line.replace(/\s+/g, ' ').trim())
     .filter(Boolean)
@@ -84,13 +108,17 @@ function getBodyPreview(body: string): string {
     .join('\n')
 }
 
-function BlockGrid({ category }: BlockGridProps): React.JSX.Element {
+function BlockGrid({
+  category,
+  searchQuery,
+  onEditBlock,
+  onAddBlock
+}: BlockGridProps): React.JSX.Element {
   const [data, setData] = useState<{
     blocks: ContentBlock[]
     categories: Category[]
   } | null>(null)
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null)
-  const [showAddMessage, setShowAddMessage] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -120,19 +148,32 @@ function BlockGrid({ category }: BlockGridProps): React.JSX.Element {
   }
 
   const { blocks, categories } = data
+  const normalizedQuery = searchQuery.trim().toLowerCase()
+  const hasSearch = normalizedQuery.length > 0
+  const visibleBlocks = hasSearch
+    ? blocks.filter(
+        (block) =>
+          block.title.toLowerCase().includes(normalizedQuery) ||
+          block.body.toLowerCase().includes(normalizedQuery) ||
+          block.tags.some((tag) => tag.toLowerCase().includes(normalizedQuery))
+      )
+    : blocks
+
+  if (hasSearch && visibleBlocks.length === 0) {
+    return (
+      <div className="block-grid-empty">
+        <p className="block-grid-empty__text">No blocks match</p>
+      </div>
+    )
+  }
 
   if (blocks.length === 0) {
     return (
       <div className="block-grid-empty">
         <p className="block-grid-empty__text">No blocks yet</p>
-        <Button variant="secondary" onClick={() => setShowAddMessage(true)}>
+        <Button variant="secondary" onClick={onAddBlock}>
           Add block
         </Button>
-        {showAddMessage && (
-          <p className="block-grid-empty__message" role="status">
-            Coming soon
-          </p>
-        )}
       </div>
     )
   }
@@ -141,7 +182,7 @@ function BlockGrid({ category }: BlockGridProps): React.JSX.Element {
 
   return (
     <div className="block-grid">
-      {blocks.map((block) => {
+      {visibleBlocks.map((block) => {
         const categoryMeta = categoriesByKey.get(block.category)
         const categoryLabel = categoryMeta?.label ?? block.category
         const categoryAccent = categoryMeta?.accent ?? 'var(--text-muted)'
@@ -154,7 +195,10 @@ function BlockGrid({ category }: BlockGridProps): React.JSX.Element {
             type="button"
             className={`block-card${isSelected ? ' block-card--selected' : ''}`}
             aria-pressed={isSelected}
-            onClick={() => setSelectedBlockId(block.id)}
+            onClick={() => {
+              setSelectedBlockId(block.id)
+              onEditBlock(block)
+            }}
           >
             <span className="block-card__meta">
               <span className="block-card__category" style={{ color: categoryAccent }}>
