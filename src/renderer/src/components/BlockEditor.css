@@ -406,6 +406,12 @@
   text-align: center;
 }
 
+/* .anikit-image is block-level, so text-align alone cannot center it. */
+.anikit-preview .anikit-center > .anikit-image {
+  margin-right: auto;
+  margin-left: auto;
+}
+
 .anikit-preview .anikit-spoiler,
 .anikit-preview .anikit-spoiler * {
   color: var(--text-strong);
