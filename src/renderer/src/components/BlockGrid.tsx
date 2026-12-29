@@ -6,6 +6,7 @@ import type { Category } from '../types/category'
 import { resolveHeaderFade } from '../types/headerFade'
 import Button from './Button'
 import type { CategoryFilterValue } from './CategoryFilter'
+import './HeaderFade.css'
 import './BlockGrid.css'
 
 interface BlockGridProps {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { getInstalledFontCatalog } from '../fonts/fontCatalog'
 import { getBlockTextStyle } from '../fonts/textStyle'
 import { renderAniListMarkdown } from '../markdown/anilistMarkdown'
@@ -20,6 +20,7 @@ import Button from './Button'
 import CatboxUploadPanel from './CatboxUploadPanel'
 import EmojiPicker from './EmojiPicker'
 import FontControls from './FontControls'
+import './HeaderFade.css'
 import './BlockEditor.css'
 
 interface BlockEditorProps {
@@ -121,6 +122,7 @@ function BlockEditor({
   const copyAllTimerRef = useRef<number | null>(null)
   const copyAllToastTimerRef = useRef<number | null>(null)
   const bodyRef = useRef<HTMLTextAreaElement>(null)
+  const editorRef = useRef<HTMLElement>(null)
   const pendingSelectionRef = useRef<{ selectionStart: number; selectionEnd: number } | null>(null)
   const previewHtml = useMemo(() => renderAniListMarkdown(draft.body), [draft.body])
   const textStyle = getBlockTextStyle(style)
@@ -181,6 +183,25 @@ function BlockEditor({
       cancelled = true
     }
   }, [])
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || event.defaultPrevented || busyAction !== null) return
+
+      const editor = editorRef.current
+
+      if (editor?.querySelector('.catbox-upload__popover, .emoji-picker__popover')) return
+
+      event.preventDefault()
+      onClose()
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [busyAction, onClose])
 
   useEffect(() => {
     const textarea = bodyRef.current
@@ -453,19 +474,55 @@ function BlockEditor({
 
   const fadeToggleDisabled = busyAction !== null || draft.headerImage === ''
   const fadeControlsDisabled = fadeToggleDisabled || !headerFade.enabled
+  const headerImagePreviewVisible = draft.headerImage !== '' && !headerImagePreviewFailed
+  const showHeaderFadePreview = headerImagePreviewVisible && headerFade.enabled
+  const headerFadePreviewStyle = showHeaderFadePreview
+    ? ({
+        '--anikit-header-fade-from': headerFade.from,
+        '--anikit-header-fade-to': headerFade.to,
+        '--anikit-header-fade-start': `${headerFade.start}%`,
+        '--anikit-header-fade-end': `${headerFade.end}%`
+      } as CSSProperties)
+    : undefined
   const hasDraftCategory = categories.some((category) => category.key === draft.category)
 
   return (
     <div className="block-editor-overlay">
       <section
+        ref={editorRef}
         className="block-editor"
         role="dialog"
         aria-modal="true"
         aria-labelledby="block-editor-title"
       >
-        <h2 id="block-editor-title" className="block-editor__title">
-          {block ? 'Edit block' : 'New block'}
-        </h2>
+        <div className="block-editor__header">
+          <h2 id="block-editor-title" className="block-editor__title">
+            {block ? 'Edit block' : 'New block'}
+          </h2>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="block-editor__close"
+            aria-label="Close editor"
+            onClick={onClose}
+            disabled={busyAction !== null}
+          >
+            <svg
+              className="block-editor__close-icon"
+              viewBox="0 0 16 16"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path
+                d="M3.5 3.5 12.5 12.5M12.5 3.5 3.5 12.5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+            </svg>
+          </Button>
+        </div>
 
         <form
           className="block-editor__form"
@@ -519,8 +576,13 @@ function BlockEditor({
               role="group"
               aria-labelledby="block-editor-header-image-label"
             >
-              <div className="block-editor__header-image-preview">
-                {draft.headerImage !== '' && !headerImagePreviewFailed ? (
+              <div
+                className={`block-editor__header-image-preview${
+                  showHeaderFadePreview ? ' block-editor__header-image-preview--fading' : ''
+                }`}
+                style={headerFadePreviewStyle}
+              >
+                {headerImagePreviewVisible ? (
                   <img
                     className="block-editor__header-image-thumbnail"
                     src={draft.headerImage}
@@ -529,9 +591,7 @@ function BlockEditor({
                     onError={() => setHeaderImagePreviewFailed(true)}
                   />
                 ) : (
-                  <span className="block-editor__header-image-placeholder">
-                    {draft.headerImage !== '' ? 'Preview unavailable' : 'No header image'}
-                  </span>
+                  <span className="block-editor__header-image-placeholder">No header image</span>
                 )}
               </div>
               <div className="block-editor__header-image-details">

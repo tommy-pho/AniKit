@@ -1,0 +1,13 @@
+/* Shared by the Library card header and the block editor preview. */
+.block-card__header--fading::after,
+.block-editor__header-image-preview--fading::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    var(--anikit-header-fade-from, var(--color-transparent)) var(--anikit-header-fade-start, 40%),
+    var(--anikit-header-fade-to, var(--surface-raised)) var(--anikit-header-fade-end, 100%)
+  );
+  content: '';
+}

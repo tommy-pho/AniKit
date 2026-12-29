@@ -65,18 +65,6 @@
   object-position: center;
 }
 
-.block-card__header--fading::after {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(
-    to bottom,
-    var(--anikit-header-fade-from, var(--color-transparent)) var(--anikit-header-fade-start, 40%),
-    var(--anikit-header-fade-to, var(--surface-raised)) var(--anikit-header-fade-end, 100%)
-  );
-  content: '';
-}
-
 .block-card--selected,
 .block-card--selected:hover {
   border-color: var(--accent);
