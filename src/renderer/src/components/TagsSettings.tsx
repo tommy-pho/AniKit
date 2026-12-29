@@ -13,6 +13,7 @@ import {
 } from '../tags/tagCatalog'
 import { normalizeHexColor } from '../utils/editorToolbarPreferences'
 import Button from './Button'
+import ColorPicker from './ColorPicker'
 import './TagControls.css'
 
 function tagStyle(definition: TagDefinition): CSSProperties {
@@ -203,31 +204,23 @@ function TagsSettings(): React.JSX.Element {
             <label htmlFor="settings-new-tag-background" className="settings-view__field-label">
               Background
             </label>
-            <div className="settings-view__toolbar-color-row">
-              <input
-                id="settings-new-tag-background"
-                className="settings-view__toolbar-color"
-                type="color"
-                value={newBackground}
-                onChange={(event) => setNewBackground(event.target.value)}
-              />
-              <code className="settings-view__toolbar-color-value">{newBackground}</code>
-            </div>
+            <ColorPicker
+              triggerId="settings-new-tag-background"
+              label="New tag background"
+              value={newBackground}
+              onChange={setNewBackground}
+            />
           </div>
           <div className="settings-view__tag-color-field">
             <label htmlFor="settings-new-tag-text" className="settings-view__field-label">
               Text color
             </label>
-            <div className="settings-view__toolbar-color-row">
-              <input
-                id="settings-new-tag-text"
-                className="settings-view__toolbar-color"
-                type="color"
-                value={newTextColor}
-                onChange={(event) => setNewTextColor(event.target.value)}
-              />
-              <code className="settings-view__toolbar-color-value">{newTextColor}</code>
-            </div>
+            <ColorPicker
+              triggerId="settings-new-tag-text"
+              label="New tag text color"
+              value={newTextColor}
+              onChange={setNewTextColor}
+            />
           </div>
           <Button
             variant="primary"
@@ -277,36 +270,22 @@ function TagsSettings(): React.JSX.Element {
                           aria-label={`Edit name for ${getTagDisplayLabel(definition.name)}`}
                         />
                       </label>
-                      <label className="settings-view__field-label">
-                        <span>Background</span>
-                        <span className="settings-view__toolbar-color-row">
-                          <input
-                            className="settings-view__toolbar-color"
-                            type="color"
-                            value={editBackground}
-                            onChange={(event) => setEditBackground(event.target.value)}
-                            aria-label={`Edit background for ${getTagDisplayLabel(definition.name)}`}
-                          />
-                          <code className="settings-view__toolbar-color-value">
-                            {editBackground}
-                          </code>
-                        </span>
-                      </label>
-                      <label className="settings-view__field-label">
-                        <span>Text color</span>
-                        <span className="settings-view__toolbar-color-row">
-                          <input
-                            className="settings-view__toolbar-color"
-                            type="color"
-                            value={editTextColor}
-                            onChange={(event) => setEditTextColor(event.target.value)}
-                            aria-label={`Edit text color for ${getTagDisplayLabel(definition.name)}`}
-                          />
-                          <code className="settings-view__toolbar-color-value">
-                            {editTextColor}
-                          </code>
-                        </span>
-                      </label>
+                      <div className="settings-view__tag-edit-field">
+                        <span className="settings-view__field-label">Background</span>
+                        <ColorPicker
+                          label={`Edit background for ${getTagDisplayLabel(definition.name)}`}
+                          value={editBackground}
+                          onChange={setEditBackground}
+                        />
+                      </div>
+                      <div className="settings-view__tag-edit-field">
+                        <span className="settings-view__field-label">Text color</span>
+                        <ColorPicker
+                          label={`Edit text color for ${getTagDisplayLabel(definition.name)}`}
+                          value={editTextColor}
+                          onChange={setEditTextColor}
+                        />
+                      </div>
                     </div>
                     <div className="settings-view__tag-actions">
                       <Button variant="primary" size="sm" onClick={handleSaveEdit}>

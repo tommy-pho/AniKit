@@ -19,7 +19,7 @@ import { compactBlockStyle, resolveBlockStyle, type ResolvedBlockStyle } from '.
 import type { Category } from '../types/category'
 import {
   compactHeaderFade,
-  getHeaderFadeHexValue,
+  HEADER_FADE_DEFAULTS,
   resolveHeaderFade,
   type ResolvedHeaderFade
 } from '../types/headerFade'
@@ -38,6 +38,8 @@ import {
 } from '../utils/spoilerPreviewPreferences'
 import Button from './Button'
 import CatboxUploadPanel from './CatboxUploadPanel'
+import ColorPicker from './ColorPicker'
+import DatePicker from './DatePicker'
 import FontControls from './FontControls'
 import FormattingToolbar from './FormattingToolbar'
 import { TagSelector } from './TagControls'
@@ -206,12 +208,6 @@ function BlockEditor({
   const [headerFade, setHeaderFade] = useState<ResolvedHeaderFade>(() =>
     resolveHeaderFade(block?.headerFade)
   )
-  const [headerFadeFromHex, setHeaderFadeFromHex] = useState(() =>
-    getHeaderFadeHexValue(resolveHeaderFade(block?.headerFade).from)
-  )
-  const [headerFadeToHex, setHeaderFadeToHex] = useState(() =>
-    getHeaderFadeHexValue(resolveHeaderFade(block?.headerFade).to)
-  )
   const [categories, setCategories] = useState<Category[]>([])
   const [busyAction, setBusyAction] = useState<BusyAction>(null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
@@ -324,7 +320,13 @@ function BlockEditor({
 
       const editor = editorRef.current
 
-      if (editor?.querySelector('.catbox-upload__popover, .emoji-picker__popover')) return
+      if (
+        editor?.querySelector(
+          '.catbox-upload__popover, .emoji-picker__popover, .color-picker__popover, .date-picker__popover'
+        )
+      ) {
+        return
+      }
 
       event.preventDefault()
       onClose()
@@ -951,14 +953,14 @@ function BlockEditor({
             <label htmlFor="block-editor-created-date" className="block-editor__label">
               Created date
             </label>
-            <input
+            <DatePicker
               id="block-editor-created-date"
-              className="block-editor__control"
-              type="date"
+              label="Created date"
               value={draft.createdDate}
-              onChange={(event) => updateField('createdDate', event.target.value)}
+              onChange={(value) => updateField('createdDate', value)}
+              describedBy="block-editor-created-date-hint"
             />
-            <p className="block-editor__field-hint">
+            <p id="block-editor-created-date-hint" className="block-editor__field-hint">
               Defaults to when this block was first saved. Clear the date to use that original date.
             </p>
           </div>
@@ -1083,16 +1085,14 @@ function BlockEditor({
                         >
                           Transparent
                         </Button>
-                        <input
-                          className="block-editor__header-fade-color"
-                          type="color"
-                          aria-label="From color"
-                          value={headerFadeFromHex}
-                          onChange={(event) => {
-                            const value = event.target.value
-                            setHeaderFadeFromHex(value)
-                            updateHeaderFade({ from: value })
-                          }}
+                        <ColorPicker
+                          label="From color"
+                          value={headerFade.from}
+                          onChange={(value) => updateHeaderFade({ from: value })}
+                          allowTokens
+                          allowTransparent
+                          onReset={() => updateHeaderFade({ from: HEADER_FADE_DEFAULTS.from })}
+                          resetLabel="Reset From to default"
                           disabled={fadeControlsDisabled}
                         />
                       </div>
@@ -1110,16 +1110,14 @@ function BlockEditor({
                         >
                           Card surface
                         </Button>
-                        <input
-                          className="block-editor__header-fade-color"
-                          type="color"
-                          aria-label="To color"
-                          value={headerFadeToHex}
-                          onChange={(event) => {
-                            const value = event.target.value
-                            setHeaderFadeToHex(value)
-                            updateHeaderFade({ to: value })
-                          }}
+                        <ColorPicker
+                          label="To color"
+                          value={headerFade.to}
+                          onChange={(value) => updateHeaderFade({ to: value })}
+                          allowTokens
+                          allowTransparent
+                          onReset={() => updateHeaderFade({ to: HEADER_FADE_DEFAULTS.to })}
+                          resetLabel="Reset To to default"
                           disabled={fadeControlsDisabled}
                         />
                       </div>

@@ -463,7 +463,8 @@
   min-width: 0;
 }
 
-.settings-view__tag-edit-fields label {
+.settings-view__tag-edit-fields label,
+.settings-view__tag-edit-field {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);

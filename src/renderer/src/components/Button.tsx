@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import './Button.css'
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost'
@@ -11,16 +11,19 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   children: ReactNode
 }
 
-function Button({
-  variant = 'primary',
-  size = 'md',
-  loading = false,
-  disabled = false,
-  className,
-  type = 'button',
-  children,
-  ...props
-}: ButtonProps): React.JSX.Element {
+const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  {
+    variant = 'primary',
+    size = 'md',
+    loading = false,
+    disabled = false,
+    className,
+    type = 'button',
+    children,
+    ...props
+  },
+  ref
+): React.JSX.Element {
   const classes = [
     'button',
     `button--${variant}`,
@@ -34,6 +37,7 @@ function Button({
   return (
     <button
       {...props}
+      ref={ref}
       type={type}
       className={classes}
       disabled={disabled || loading}
@@ -43,6 +47,6 @@ function Button({
       <span className="button__label">{children}</span>
     </button>
   )
-}
+})
 
 export default Button

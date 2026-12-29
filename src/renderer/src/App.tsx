@@ -9,12 +9,12 @@ import CategoryFilter, { type CategoryFilterValue } from './components/CategoryF
 import ComposeView from './components/ComposeView'
 import DividersView from './components/DividersView'
 import GifMakerView from './components/GifMakerView'
+import HomeView from './components/HomeView'
 import SettingsView from './components/SettingsView'
+import { APP_SECTIONS, type AppSection } from './types/section'
 import type { BackupSummary } from './types/backup'
 import type { ContentBlock } from './types/block'
 
-const NAV_ITEMS = ['Library', 'Categories', 'Dividers', 'GIF Maker', 'Settings'] as const
-type NavItem = (typeof NAV_ITEMS)[number]
 type EditorTarget = { mode: 'create' } | { mode: 'edit'; block: ContentBlock } | null
 type BackupBusy = 'export' | 'prepare-import' | 'confirm-import' | null
 
@@ -47,7 +47,7 @@ function getFileName(filePath: string): string {
 }
 
 function App(): React.JSX.Element {
-  const [activeSection, setActiveSection] = useState<NavItem>('Library')
+  const [activeSection, setActiveSection] = useState<AppSection>('Home')
   const [composeOpen, setComposeOpen] = useState(false)
   const [activeCategory, setActiveCategory] = useState<CategoryFilterValue>('all')
   const [searchQuery, setSearchQuery] = useState('')
@@ -61,7 +61,7 @@ function App(): React.JSX.Element {
   const openCreateEditor = (): void => setEditorTarget({ mode: 'create' })
   const openEditEditor = (block: ContentBlock): void => setEditorTarget({ mode: 'edit', block })
   const closeEditor = (): void => setEditorTarget(null)
-  const handleSelectSection = (item: NavItem): void => {
+  const handleSelectSection = (item: AppSection): void => {
     setComposeOpen(false)
     setActiveSection(item)
   }
@@ -183,7 +183,7 @@ function App(): React.JSX.Element {
         </h1>
         <nav aria-label="Primary">
           <ul className="sidebar__nav-list">
-            {NAV_ITEMS.map((item) => {
+            {APP_SECTIONS.map((item) => {
               const isActive = item === activeSection
 
               return (
@@ -205,7 +205,9 @@ function App(): React.JSX.Element {
       </aside>
 
       <main className="main">
-        {activeSection === 'Library' && composeOpen ? (
+        {activeSection === 'Home' ? (
+          <HomeView onNavigate={handleSelectSection} />
+        ) : activeSection === 'Library' && composeOpen ? (
           <ComposeView onBack={() => setComposeOpen(false)} />
         ) : activeSection === 'Library' ? (
           <section className="library-view" aria-labelledby="library-title">

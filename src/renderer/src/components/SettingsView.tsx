@@ -8,6 +8,11 @@ import {
   loadEditorToolbarHoverColor,
   saveEditorToolbarHoverColor
 } from '../utils/editorToolbarPreferences'
+import {
+  DEFAULT_HOME_DISPLAY_NAME,
+  loadHomeDisplayName,
+  saveHomeDisplayName
+} from '../utils/homePreferences'
 import { getLinkUsage, type LinkUsageKind } from '../utils/linkMarkup'
 import {
   clearSpoilerPreviewColors,
@@ -17,6 +22,7 @@ import {
   type SpoilerPreviewColorSetting
 } from '../utils/spoilerPreviewPreferences'
 import Button from './Button'
+import ColorPicker from './ColorPicker'
 import TagsSettings from './TagsSettings'
 import './SettingsView.css'
 
@@ -148,6 +154,7 @@ function SettingsView(): React.JSX.Element {
   const [spoilerColorsCustom, setSpoilerColorsCustom] = useState(() =>
     hasCustomSpoilerPreviewColors()
   )
+  const [homeDisplayName, setHomeDisplayName] = useState(() => loadHomeDisplayName())
 
   useEffect(() => {
     let cancelled = false
@@ -218,6 +225,10 @@ function SettingsView(): React.JSX.Element {
     setSpoilerBackground(getSpoilerPreviewColorInputValue('background'))
     setSpoilerTextColor(getSpoilerPreviewColorInputValue('textColor'))
     setSpoilerColorsCustom(false)
+  }
+
+  const handleHomeDisplayNameChange = (value: string): void => {
+    setHomeDisplayName(saveHomeDisplayName(value))
   }
 
   const handleOpenAdd = (): void => {
@@ -767,15 +778,13 @@ function SettingsView(): React.JSX.Element {
             Hover color
           </label>
           <div className="settings-view__toolbar-color-row">
-            <input
-              id="settings-editor-toolbar-hover-color"
-              className="settings-view__toolbar-color"
-              type="color"
+            <ColorPicker
+              triggerId="settings-editor-toolbar-hover-color"
+              label="Hover color"
               value={toolbarHoverColor}
-              onChange={(event) => handleToolbarHoverColorChange(event.target.value)}
-              aria-describedby="settings-editor-toolbar-hover-hint"
+              onChange={handleToolbarHoverColorChange}
+              describedBy="settings-editor-toolbar-hover-hint"
             />
-            <code className="settings-view__toolbar-color-value">{toolbarHoverColor}</code>
             <Button
               variant="secondary"
               size="sm"
@@ -825,15 +834,13 @@ function SettingsView(): React.JSX.Element {
                 Spoiler background
               </label>
               <div className="settings-view__toolbar-color-row">
-                <input
-                  id="settings-spoiler-background-color"
-                  className="settings-view__toolbar-color"
-                  type="color"
+                <ColorPicker
+                  triggerId="settings-spoiler-background-color"
+                  label="Spoiler background"
                   value={spoilerBackground}
-                  onChange={(event) => handleSpoilerColorChange('background', event.target.value)}
-                  aria-describedby="settings-spoiler-colors-hint"
+                  onChange={(value) => handleSpoilerColorChange('background', value)}
+                  describedBy="settings-spoiler-colors-hint"
                 />
-                <code className="settings-view__toolbar-color-value">{spoilerBackground}</code>
               </div>
             </div>
             <div className="settings-view__spoiler-color">
@@ -841,21 +848,52 @@ function SettingsView(): React.JSX.Element {
                 Spoiler text color
               </label>
               <div className="settings-view__toolbar-color-row">
-                <input
-                  id="settings-spoiler-text-color"
-                  className="settings-view__toolbar-color"
-                  type="color"
+                <ColorPicker
+                  triggerId="settings-spoiler-text-color"
+                  label="Spoiler text color"
                   value={spoilerTextColor}
-                  onChange={(event) => handleSpoilerColorChange('textColor', event.target.value)}
-                  aria-describedby="settings-spoiler-colors-hint"
+                  onChange={(value) => handleSpoilerColorChange('textColor', value)}
+                  describedBy="settings-spoiler-colors-hint"
                 />
-                <code className="settings-view__toolbar-color-value">{spoilerTextColor}</code>
               </div>
             </div>
           </div>
           <p id="settings-spoiler-colors-hint" className="settings-view__hint">
             Defaults to the lighter spoiler box and brighter blue label. Saved locally for this app
             profile and applied to the editor live preview without a reload.
+          </p>
+        </div>
+      </section>
+
+      <section className="settings-view__panel" aria-labelledby="home-settings-title">
+        <div className="settings-view__panel-header">
+          <div className="settings-view__panel-heading">
+            <h3 id="home-settings-title" className="settings-view__panel-title">
+              Home
+            </h3>
+            <p className="settings-view__panel-description">
+              Personalize the greeting shown on the Home landing page.
+            </p>
+          </div>
+        </div>
+
+        <div className="settings-view__toolbar-setting">
+          <label htmlFor="settings-home-display-name" className="settings-view__field-label">
+            Display name
+          </label>
+          <input
+            id="settings-home-display-name"
+            className="settings-view__input"
+            type="text"
+            value={homeDisplayName}
+            onChange={(event) => handleHomeDisplayNameChange(event.target.value)}
+            placeholder={DEFAULT_HOME_DISPLAY_NAME}
+            autoComplete="off"
+            maxLength={60}
+          />
+          <p className="settings-view__hint">
+            Defaults to {DEFAULT_HOME_DISPLAY_NAME}. Leave empty for a name-less greeting. Saved
+            locally for this app profile and applied without a reload.
           </p>
         </div>
       </section>
