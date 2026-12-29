@@ -4,7 +4,7 @@ import { list as listCategories } from '../store/categoryStore'
 import type { ContentBlock } from '../types/block'
 import type { Category } from '../types/category'
 import { resolveHeaderFade } from '../types/headerFade'
-import { formatBlockDate, groupBlocksByMonth } from '../utils/blockDates'
+import { formatBlockDisplayDate, groupBlocksByMonth } from '../utils/blockDates'
 import Button from './Button'
 import type { CategoryFilterValue } from './CategoryFilter'
 import './HeaderFade.css'
@@ -225,8 +225,11 @@ function BlockGrid({
                     <span className="block-card__category-dot" aria-hidden="true" />
                     {categoryLabel}
                   </span>
-                  <time className="block-card__date" dateTime={block.createdAt}>
-                    {formatBlockDate(block.createdAt)}
+                  <time
+                    className="block-card__date"
+                    dateTime={block.createdDate ?? block.createdAt}
+                  >
+                    {formatBlockDisplayDate(block)}
                   </time>
                 </span>
 

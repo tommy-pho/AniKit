@@ -1,5 +1,11 @@
 import DOMPurify from 'dompurify'
 import { Marked, type Token, type TokenizerAndRendererExtension, type Tokens } from 'marked'
+import {
+  getWebmEmbedUrl,
+  getYouTubeEmbedUrl,
+  isAllowedWebmEmbedUrl,
+  isAllowedYouTubeEmbedUrl
+} from './embeds'
 
 interface AniListToken extends Tokens.Generic {
   raw: string
@@ -50,16 +56,6 @@ function sanitizeImageUrl(raw: string): string | null {
   if (scheme === 'data' && /^data:image\//i.test(url)) return url
 
   return null
-}
-
-function sanitizeEmbedUrl(raw: string): string | null {
-  const url = raw.trim()
-
-  if (url === '' || hasUnsafeUrlCharacters(url)) return null
-
-  const scheme = getUrlScheme(url)
-
-  return scheme === 'http' || scheme === 'https' ? url : null
 }
 
 /** Reads a parenthesised URL, allowing balanced parentheses inside it. */
@@ -172,11 +168,19 @@ function createEmbedExtension(
     },
     renderer(token) {
       const data = token as AniListToken
-      const url = sanitizeEmbedUrl(data.url ?? '')
+      const rawUrl = data.url ?? ''
+      const embedUrl = name === 'youtube' ? getYouTubeEmbedUrl(rawUrl) : getWebmEmbedUrl(rawUrl)
 
-      if (url === null) return escapeHtml(data.raw)
+      if (embedUrl === null) return escapeHtml(data.raw)
 
-      return `<a class="anikit-embed anikit-embed--${name}" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer"><span class="anikit-embed__label">${label}</span><span class="anikit-embed__url">${escapeHtml(url)}</span></a>`
+      const source = escapeHtml(embedUrl)
+      const poster = `<span class="anikit-video-embed__poster" role="button" tabindex="0" aria-label="Play ${label} video"><span class="anikit-video-embed__kind">${label}</span><span class="anikit-video-embed__action">Click to play</span></span>`
+
+      if (name === 'youtube') {
+        return `<span class="anikit-video-embed anikit-video-embed--youtube"><iframe class="anikit-video-embed__player" title="YouTube video player" allow="encrypted-media; picture-in-picture; web-share" allowfullscreen data-anikit-src="${source}"></iframe>${poster}</span>`
+      }
+
+      return `<span class="anikit-video-embed anikit-video-embed--webm"><video class="anikit-video-embed__player" controls preload="none" playsinline data-anikit-src="${source}"></video>${poster}</span>`
     }
   }
 }
@@ -380,6 +384,42 @@ function configurePurifier(): void {
       node.setAttribute('referrerpolicy', 'no-referrer')
     }
 
+    if (tagName === 'iframe') {
+      const source = node.getAttribute('data-anikit-src')
+
+      if (
+        !node.classList.contains('anikit-video-embed__player') ||
+        source === null ||
+        !isAllowedYouTubeEmbedUrl(source)
+      ) {
+        node.remove()
+        return
+      }
+
+      node.removeAttribute('src')
+      node.removeAttribute('srcdoc')
+      node.setAttribute('allowfullscreen', '')
+      node.setAttribute('allow', 'encrypted-media; picture-in-picture; web-share')
+    }
+
+    if (tagName === 'video') {
+      const source = node.getAttribute('data-anikit-src')
+
+      if (
+        !node.classList.contains('anikit-video-embed__player') ||
+        source === null ||
+        !isAllowedWebmEmbedUrl(source)
+      ) {
+        node.remove()
+        return
+      }
+
+      node.removeAttribute('src')
+      node.setAttribute('controls', '')
+      node.setAttribute('preload', 'none')
+      node.setAttribute('playsinline', '')
+    }
+
     if (node.classList.contains('anikit-spoiler')) {
       node.setAttribute('tabindex', '0')
       node.setAttribute('role', 'button')
@@ -392,7 +432,7 @@ function configurePurifier(): void {
 }
 
 const BLOCK_LEVEL_SELECTOR =
-  'p, div, section, article, aside, header, footer, main, nav, h1, h2, h3, h4, h5, h6, blockquote, pre, ul, ol, li, dl, dt, dd, table, thead, tbody, tfoot, tr, th, td, figure, figcaption, hr, form, fieldset, details, summary'
+  'p, div, section, article, aside, header, footer, main, nav, h1, h2, h3, h4, h5, h6, blockquote, pre, ul, ol, li, dl, dt, dd, table, thead, tbody, tfoot, tr, th, td, figure, figcaption, hr, form, fieldset, details, summary, iframe, video'
 
 /**
  * AniList's bare <a>…</a> markup is a highlight, not a link. Anchors with a
@@ -449,12 +489,23 @@ function convertHrefLessAnchorsToHighlights(html: string): string {
 function sanitizePreviewHtml(rawHtml: string): string {
   const sanitized = DOMPurify.sanitize(rawHtml, {
     USE_PROFILES: { html: true },
-    ADD_ATTR: ['style', 'target', 'loading', 'tabindex'],
+    ADD_TAGS: ['iframe', 'video'],
+    ADD_ATTR: [
+      'style',
+      'target',
+      'loading',
+      'tabindex',
+      'allowfullscreen',
+      'allow',
+      'controls',
+      'preload',
+      'playsinline',
+      'data-anikit-src'
+    ],
     ALLOW_DATA_ATTR: false,
     FORBID_TAGS: [
       'script',
       'style',
-      'iframe',
       'frame',
       'frameset',
       'object',
@@ -470,7 +521,6 @@ function sanitizePreviewHtml(rawHtml: string): string {
       'meta',
       'base',
       'template',
-      'video',
       'audio',
       'source',
       'track',

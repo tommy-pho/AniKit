@@ -36,6 +36,9 @@ export async function create(input: CreateBlockInput): Promise<ContentBlock> {
   if (input.headerFade !== undefined) {
     block.headerFade = { ...input.headerFade }
   }
+  if (input.createdDate !== undefined) {
+    block.createdDate = input.createdDate
+  }
 
   const blocks = await readBlocks()
   blocks.push(block)
@@ -81,6 +84,13 @@ export async function update(
       delete updated.headerFade
     } else {
       updated.headerFade = { ...patch.headerFade }
+    }
+  }
+  if ('createdDate' in patch) {
+    if (patch.createdDate === undefined) {
+      delete updated.createdDate
+    } else {
+      updated.createdDate = patch.createdDate
     }
   }
 

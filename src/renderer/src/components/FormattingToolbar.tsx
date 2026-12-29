@@ -199,16 +199,6 @@ function FormattingToolbar({
           <FormattingIcon action={action} />
         </Button>
       ))}
-      <Button
-        variant="secondary"
-        size="sm"
-        className="block-editor__image-percent-button"
-        title="Image %"
-        onClick={() => onFormat('image-percent')}
-        disabled={disabled}
-      >
-        Image %
-      </Button>
       <EmojiPicker disabled={disabled} onInsert={onInsertEmoji} />
       <CatboxUploadPanel disabled={disabled} onInsert={onInsertAtSelection} />
       <Button

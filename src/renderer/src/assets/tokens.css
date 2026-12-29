@@ -31,6 +31,8 @@
   --category-manga-review-accent: #be123c;
   --category-divider-accent: #0f766e;
   --category-other-accent: var(--text-muted);
+  --spoiler-preview-background: rgb(255 255 255 / 0.28);
+  --spoiler-preview-text-color: #0ea5e9;
 
   /* Typography */
   --font-sans: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;

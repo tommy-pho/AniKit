@@ -23,6 +23,22 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+function isIsoDateOnly(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+
+  if (!match) return false
+
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const date = new Date(0)
+
+  date.setHours(0, 0, 0, 0)
+  date.setFullYear(year, month - 1, day)
+
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
+}
+
 export function isContentBlock(value: unknown): value is ContentBlock {
   if (!isRecord(value)) return false
 
@@ -37,7 +53,9 @@ export function isContentBlock(value: unknown): value is ContentBlock {
     typeof value.updatedAt === 'string' &&
     (value.style === undefined || isBlockStyle(value.style)) &&
     (value.headerImage === undefined || typeof value.headerImage === 'string') &&
-    (value.headerFade === undefined || isHeaderFade(value.headerFade))
+    (value.headerFade === undefined || isHeaderFade(value.headerFade)) &&
+    (value.createdDate === undefined ||
+      (typeof value.createdDate === 'string' && isIsoDateOnly(value.createdDate)))
   )
 }
 

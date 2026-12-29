@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { getInstalledFontCatalog } from '../fonts/fontCatalog'
 import { getBlockTextStyle } from '../fonts/textStyle'
 import { renderAniListMarkdownWithSpoilers, sanitizeSpoilerHtml } from '../markdown/anilistMarkdown'
+import { isAllowedWebmEmbedUrl, isAllowedYouTubeEmbedUrl } from '../markdown/embeds'
 import {
   escapeHtmlAttribute,
   formatMarkdown,
@@ -21,8 +22,19 @@ import {
   resolveHeaderFade,
   type ResolvedHeaderFade
 } from '../types/headerFade'
-import { formatBlockDate, formatRelativeDate } from '../utils/blockDates'
+import {
+  formatBlockDisplayDate,
+  formatRelativeDate,
+  getBlockCreatedDateInputValue,
+  getBlockDisplayDateTime,
+  toLocalDateInputValue
+} from '../utils/blockDates'
 import { copyTextToClipboard } from '../utils/clipboard'
+import {
+  loadSpoilerPreviewColors,
+  SPOILER_PREVIEW_PREFERENCES_EVENT,
+  type SpoilerPreviewColors
+} from '../utils/spoilerPreviewPreferences'
 import Button from './Button'
 import CatboxUploadPanel from './CatboxUploadPanel'
 import FontControls from './FontControls'
@@ -41,6 +53,7 @@ interface BlockEditorProps {
 interface BlockDraft {
   title: string
   category: string
+  createdDate: string
   headerImage: string
   body: string
   tagsText: string
@@ -50,6 +63,8 @@ type BusyAction = 'save' | 'duplicate' | 'delete' | null
 type ToolbarDialogState =
   | { kind: 'link'; selectedText: string; selectedImageHtml: string | null }
   | { kind: 'image' }
+  | { kind: 'youtube' }
+  | { kind: 'webm' }
   | { kind: 'image-percent' }
 
 const COPY_ALL_FEEDBACK_MS = 1500
@@ -57,6 +72,7 @@ const COPY_ALL_TOAST_MS = 4000
 const HEADER_IMAGE_URL_ERROR = 'Enter a valid http:// or https:// image URL.'
 const LINK_URL_ERROR = 'Enter a valid http:// or https:// link URL.'
 const TOOLBAR_IMAGE_URL_ERROR = 'Enter a valid http://, https://, or data:image/ image URL.'
+const VIDEO_URL_ERROR = 'Enter a valid http:// or https:// video URL.'
 
 function parseTags(tagsText: string): string[] {
   return tagsText
@@ -95,6 +111,8 @@ function parseToolbarImageUrl(value: string): string | null {
 function getToolbarDialogTitle(dialog: ToolbarDialogState): string {
   if (dialog.kind === 'link') return 'Add Link'
   if (dialog.kind === 'image') return 'Add image'
+  if (dialog.kind === 'youtube') return 'Add YouTube Video'
+  if (dialog.kind === 'webm') return 'Add WebM Video'
 
   return 'Image width'
 }
@@ -133,6 +151,32 @@ function getToolbarDialogFields(dialog: ToolbarDialogState): ToolbarDialogField[
     ]
   }
 
+  if (dialog.kind === 'youtube') {
+    return [
+      {
+        name: 'url',
+        label: 'Please input a YouTube video URL',
+        initialValue: '',
+        placeholder: 'https://www.youtube.com/watch?v=…',
+        inputMode: 'url',
+        required: true
+      }
+    ]
+  }
+
+  if (dialog.kind === 'webm') {
+    return [
+      {
+        name: 'url',
+        label: 'Please input a WebM video URL',
+        initialValue: '',
+        placeholder: 'https://example.com/video.webm',
+        inputMode: 'url',
+        required: true
+      }
+    ]
+  }
+
   return [
     {
       name: 'percent',
@@ -152,6 +196,7 @@ function BlockEditor({
   const [draft, setDraft] = useState<BlockDraft>(() => ({
     title: block?.title ?? '',
     category: block?.category ?? defaultCategory,
+    createdDate: getBlockCreatedDateInputValue(block),
     headerImage: block?.headerImage ?? '',
     body: block?.body ?? '',
     tagsText: block?.tags.join(', ') ?? ''
@@ -181,6 +226,9 @@ function BlockEditor({
     element: HTMLElement
   } | null>(null)
   const [showPreview, setShowPreview] = useState(true)
+  const [spoilerPreviewColors, setSpoilerPreviewColors] = useState<SpoilerPreviewColors>(() =>
+    loadSpoilerPreviewColors()
+  )
   const [style, setStyle] = useState<ResolvedBlockStyle>(() => resolveBlockStyle(block?.style))
   const [availableFonts, setAvailableFonts] = useState<string[]>([])
   const [fontsLoading, setFontsLoading] = useState(true)
@@ -193,6 +241,11 @@ function BlockEditor({
   const previewData = useMemo(() => renderAniListMarkdownWithSpoilers(draft.body), [draft.body])
   const previewHtml = previewData.html
   const textStyle = getBlockTextStyle(style)
+  const previewContentStyle = {
+    ...textStyle,
+    '--anikit-spoiler-preview-background': spoilerPreviewColors.background,
+    '--anikit-spoiler-preview-text-color': spoilerPreviewColors.textColor
+  } as CSSProperties
 
   useEffect(() => {
     let cancelled = false
@@ -221,6 +274,20 @@ function BlockEditor({
       if (copyAllToastTimerRef.current !== null) {
         window.clearTimeout(copyAllToastTimerRef.current)
       }
+    }
+  }, [])
+
+  useEffect(() => {
+    const updateSpoilerPreviewColors = (): void => {
+      setSpoilerPreviewColors(loadSpoilerPreviewColors())
+    }
+
+    window.addEventListener(SPOILER_PREVIEW_PREFERENCES_EVENT, updateSpoilerPreviewColors)
+    window.addEventListener('storage', updateSpoilerPreviewColors)
+
+    return () => {
+      window.removeEventListener(SPOILER_PREVIEW_PREFERENCES_EVENT, updateSpoilerPreviewColors)
+      window.removeEventListener('storage', updateSpoilerPreviewColors)
     }
   }, [])
 
@@ -352,6 +419,11 @@ function BlockEditor({
       return
     }
 
+    if (action === 'youtube' || action === 'webm') {
+      setToolbarDialog({ kind: action })
+      return
+    }
+
     if (action === 'image-percent') {
       setToolbarDialog({ kind: 'image-percent' })
       return
@@ -424,6 +496,15 @@ function BlockEditor({
       if (url === null) return TOOLBAR_IMAGE_URL_ERROR
 
       insertAtSelection(`img%(${url})`)
+      return null
+    }
+
+    if (toolbarDialog.kind === 'youtube' || toolbarDialog.kind === 'webm') {
+      const url = parseHttpUrl(values.url ?? '')
+
+      if (url === null) return VIDEO_URL_ERROR
+
+      insertAtSelection(`${toolbarDialog.kind}(${url})`)
       return null
     }
 
@@ -504,8 +585,50 @@ function BlockEditor({
     window.requestAnimationFrame(() => host.focus())
   }
 
+  const activateVideoEmbed = (poster: HTMLElement): void => {
+    const container = poster.closest('.anikit-video-embed')
+
+    if (!(container instanceof HTMLElement)) return
+    if (container.classList.contains('anikit-video-embed--playing')) return
+
+    const player = container.querySelector('.anikit-video-embed__player')
+
+    if (player instanceof HTMLIFrameElement) {
+      const source = player.getAttribute('data-anikit-src')
+
+      if (source === null || !isAllowedYouTubeEmbedUrl(source)) return
+
+      container.classList.add('anikit-video-embed--playing')
+      player.setAttribute('src', source)
+      player.focus()
+      return
+    }
+
+    if (player instanceof HTMLVideoElement) {
+      const source = player.getAttribute('data-anikit-src')
+
+      if (source === null || !isAllowedWebmEmbedUrl(source)) return
+
+      container.classList.add('anikit-video-embed--playing')
+      player.src = source
+      player.load()
+      void player.play().catch(() => {
+        // The native controls remain available if playback is interrupted.
+      })
+      player.focus()
+    }
+  }
+
   const handlePreviewClick = (event: React.MouseEvent<HTMLDivElement>): void => {
     if (!(event.target instanceof Element)) return
+
+    const poster = event.target.closest('.anikit-video-embed__poster')
+
+    if (poster instanceof HTMLElement) {
+      event.preventDefault()
+      activateVideoEmbed(poster)
+      return
+    }
 
     const spoiler = event.target.closest('.anikit-spoiler')
 
@@ -515,10 +638,32 @@ function BlockEditor({
   const handlePreviewKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
     if (event.key !== 'Enter' && event.key !== ' ') return
     if (!(event.target instanceof HTMLElement)) return
+
+    const poster = event.target.closest('.anikit-video-embed__poster')
+
+    if (poster instanceof HTMLElement) {
+      event.preventDefault()
+      activateVideoEmbed(poster)
+      return
+    }
+
     if (!event.target.classList.contains('anikit-spoiler')) return
 
     event.preventDefault()
     openSpoiler(event.target)
+  }
+
+  const getCreatedDateOverride = (): string | undefined => {
+    const value = draft.createdDate.trim()
+    const fallback = block
+      ? toLocalDateInputValue(block.createdAt)
+      : toLocalDateInputValue(new Date())
+
+    if (value === '' || value === fallback || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      return undefined
+    }
+
+    return value
   }
 
   const handleSave = async (): Promise<void> => {
@@ -533,6 +678,7 @@ function BlockEditor({
         category: draft.category,
         body: draft.body,
         tags: parseTags(draft.tagsText),
+        createdDate: getCreatedDateOverride(),
         style: compactBlockStyle(style),
         headerImage: draft.headerImage === '' ? undefined : draft.headerImage,
         headerFade: compactHeaderFade(headerFade)
@@ -571,6 +717,7 @@ function BlockEditor({
         category: draft.category,
         body: draft.body,
         tags: parseTags(draft.tagsText),
+        createdDate: getCreatedDateOverride(),
         style: compactBlockStyle(style),
         headerImage: draft.headerImage === '' ? undefined : draft.headerImage,
         headerFade: compactHeaderFade(headerFade)
@@ -701,7 +848,10 @@ function BlockEditor({
             </h2>
             {block && (
               <p className="block-editor__timestamps">
-                Created <time dateTime={block.createdAt}>{formatBlockDate(block.createdAt)}</time>
+                Created{' '}
+                <time dateTime={getBlockDisplayDateTime(block)}>
+                  {formatBlockDisplayDate(block)}
+                </time>
                 {' · '}
                 Updated{' '}
                 <time dateTime={block.updatedAt}>{formatRelativeDate(block.updatedAt)}</time>
@@ -774,6 +924,22 @@ function BlockEditor({
                 <option value={draft.category}>{draft.category}</option>
               )}
             </select>
+          </div>
+
+          <div className="block-editor__field">
+            <label htmlFor="block-editor-created-date" className="block-editor__label">
+              Created date
+            </label>
+            <input
+              id="block-editor-created-date"
+              className="block-editor__control"
+              type="date"
+              value={draft.createdDate}
+              onChange={(event) => updateField('createdDate', event.target.value)}
+            />
+            <p className="block-editor__field-hint">
+              Defaults to when this block was first saved. Clear the date to use that original date.
+            </p>
           </div>
 
           <div className="block-editor__field">
@@ -1071,6 +1237,7 @@ function BlockEditor({
                       className="anikit-preview block-editor__preview-content"
                       onClick={handlePreviewClick}
                       onKeyDown={handlePreviewKeyDown}
+                      style={previewContentStyle}
                       dangerouslySetInnerHTML={{ __html: previewHtml }}
                     />
                   )}

@@ -21,6 +21,8 @@ export interface ContentBlock {
   tags: string[]
   createdAt: string
   updatedAt: string
+  /** Optional YYYY-MM-DD display override; falls back to createdAt's local date. */
+  createdDate?: string
   /** Optional presentation metadata; never includes the raw body. */
   style?: BlockStyle
   /** Optional Library card header image URL (https://, http://, or data:image/). */
@@ -36,6 +38,6 @@ export type CreateBlockInput = Omit<ContentBlock, 'id' | 'createdAt' | 'updatedA
 export type UpdateBlockInput = Partial<
   Pick<
     ContentBlock,
-    'title' | 'category' | 'body' | 'tags' | 'style' | 'headerImage' | 'headerFade'
+    'title' | 'category' | 'body' | 'tags' | 'style' | 'headerImage' | 'headerFade' | 'createdDate'
   >
 >

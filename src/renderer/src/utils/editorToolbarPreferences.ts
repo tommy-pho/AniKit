@@ -8,9 +8,13 @@ function notifyHoverColorChanged(): void {
   window.dispatchEvent(new Event(EDITOR_TOOLBAR_HOVER_COLOR_EVENT))
 }
 
-export function normalizeEditorToolbarHoverColor(value: string): string | null {
+export function normalizeHexColor(value: string): string | null {
   const trimmed = value.trim()
   return HEX_COLOR.test(trimmed) ? trimmed.toLowerCase() : null
+}
+
+export function normalizeEditorToolbarHoverColor(value: string): string | null {
+  return normalizeHexColor(value)
 }
 
 export function loadEditorToolbarHoverColor(): string | null {
@@ -57,8 +61,8 @@ function rgbChannelsToHex(red: number, green: number, blue: number): string {
     .join('')}`
 }
 
-function resolveCssColorToHex(value: string): string | null {
-  const direct = normalizeEditorToolbarHoverColor(value)
+export function resolveCssColorToHex(value: string): string | null {
+  const direct = normalizeHexColor(value)
 
   if (direct !== null) return direct
 

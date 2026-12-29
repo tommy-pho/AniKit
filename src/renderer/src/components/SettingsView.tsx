@@ -9,6 +9,13 @@ import {
   saveEditorToolbarHoverColor
 } from '../utils/editorToolbarPreferences'
 import { getLinkUsage, type LinkUsageKind } from '../utils/linkMarkup'
+import {
+  clearSpoilerPreviewColors,
+  getSpoilerPreviewColorInputValue,
+  hasCustomSpoilerPreviewColors,
+  saveSpoilerPreviewColor,
+  type SpoilerPreviewColorSetting
+} from '../utils/spoilerPreviewPreferences'
 import Button from './Button'
 import './SettingsView.css'
 
@@ -131,6 +138,15 @@ function SettingsView(): React.JSX.Element {
   const [toolbarHoverCustom, setToolbarHoverCustom] = useState(
     () => loadEditorToolbarHoverColor() !== null
   )
+  const [spoilerBackground, setSpoilerBackground] = useState(() =>
+    getSpoilerPreviewColorInputValue('background')
+  )
+  const [spoilerTextColor, setSpoilerTextColor] = useState(() =>
+    getSpoilerPreviewColorInputValue('textColor')
+  )
+  const [spoilerColorsCustom, setSpoilerColorsCustom] = useState(() =>
+    hasCustomSpoilerPreviewColors()
+  )
 
   useEffect(() => {
     let cancelled = false
@@ -180,6 +196,27 @@ function SettingsView(): React.JSX.Element {
     clearEditorToolbarHoverColor()
     setToolbarHoverColor(getEditorToolbarHoverColorInputValue())
     setToolbarHoverCustom(false)
+  }
+
+  const handleSpoilerColorChange = (setting: SpoilerPreviewColorSetting, value: string): void => {
+    const saved = saveSpoilerPreviewColor(setting, value)
+
+    if (saved === null) return
+
+    if (setting === 'background') {
+      setSpoilerBackground(saved)
+    } else {
+      setSpoilerTextColor(saved)
+    }
+
+    setSpoilerColorsCustom(true)
+  }
+
+  const handleSpoilerColorsReset = (): void => {
+    clearSpoilerPreviewColors()
+    setSpoilerBackground(getSpoilerPreviewColorInputValue('background'))
+    setSpoilerTextColor(getSpoilerPreviewColorInputValue('textColor'))
+    setSpoilerColorsCustom(false)
   }
 
   const handleOpenAdd = (): void => {
@@ -750,6 +787,74 @@ function SettingsView(): React.JSX.Element {
           <p id="settings-editor-toolbar-hover-hint" className="settings-view__hint">
             Defaults to the theme accent token. Saved locally for this app profile and applied to
             the editor toolbar without a reload.
+          </p>
+        </div>
+      </section>
+
+      <section className="settings-view__panel" aria-labelledby="editor-preview-title">
+        <div className="settings-view__panel-header">
+          <div className="settings-view__panel-heading">
+            <h3 id="editor-preview-title" className="settings-view__panel-title">
+              Editor preview
+            </h3>
+            <p className="settings-view__panel-description">
+              Customize the hidden spoiler box used in the block editor&apos;s live preview.
+            </p>
+          </div>
+        </div>
+
+        <div className="settings-view__spoiler-setting">
+          <div className="settings-view__spoiler-heading">
+            <h4 className="settings-view__subtitle">Spoilers</h4>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleSpoilerColorsReset}
+              disabled={!spoilerColorsCustom}
+            >
+              Reset spoiler colors
+            </Button>
+          </div>
+          <div className="settings-view__spoiler-colors">
+            <div className="settings-view__spoiler-color">
+              <label
+                htmlFor="settings-spoiler-background-color"
+                className="settings-view__field-label"
+              >
+                Spoiler background
+              </label>
+              <div className="settings-view__toolbar-color-row">
+                <input
+                  id="settings-spoiler-background-color"
+                  className="settings-view__toolbar-color"
+                  type="color"
+                  value={spoilerBackground}
+                  onChange={(event) => handleSpoilerColorChange('background', event.target.value)}
+                  aria-describedby="settings-spoiler-colors-hint"
+                />
+                <code className="settings-view__toolbar-color-value">{spoilerBackground}</code>
+              </div>
+            </div>
+            <div className="settings-view__spoiler-color">
+              <label htmlFor="settings-spoiler-text-color" className="settings-view__field-label">
+                Spoiler text color
+              </label>
+              <div className="settings-view__toolbar-color-row">
+                <input
+                  id="settings-spoiler-text-color"
+                  className="settings-view__toolbar-color"
+                  type="color"
+                  value={spoilerTextColor}
+                  onChange={(event) => handleSpoilerColorChange('textColor', event.target.value)}
+                  aria-describedby="settings-spoiler-colors-hint"
+                />
+                <code className="settings-view__toolbar-color-value">{spoilerTextColor}</code>
+              </div>
+            </div>
+          </div>
+          <p id="settings-spoiler-colors-hint" className="settings-view__hint">
+            Defaults to the lighter spoiler box and brighter blue label. Saved locally for this app
+            profile and applied to the editor live preview without a reload.
           </p>
         </div>
       </section>
