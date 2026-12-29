@@ -9,6 +9,12 @@ import { resolve } from '../store/linkStore'
 import type { ContentBlock } from '../types/block'
 import { compactBlockStyle, resolveBlockStyle, type ResolvedBlockStyle } from '../types/blockStyle'
 import type { Category } from '../types/category'
+import {
+  compactHeaderFade,
+  getHeaderFadeHexValue,
+  resolveHeaderFade,
+  type ResolvedHeaderFade
+} from '../types/headerFade'
 import { copyTextToClipboard } from '../utils/clipboard'
 import Button from './Button'
 import CatboxUploadPanel from './CatboxUploadPanel'
@@ -91,6 +97,15 @@ function BlockEditor({
   const [headerImageUrl, setHeaderImageUrl] = useState(block?.headerImage ?? '')
   const [headerImageError, setHeaderImageError] = useState<string | null>(null)
   const [headerImagePreviewFailed, setHeaderImagePreviewFailed] = useState(false)
+  const [headerFade, setHeaderFade] = useState<ResolvedHeaderFade>(() =>
+    resolveHeaderFade(block?.headerFade)
+  )
+  const [headerFadeFromHex, setHeaderFadeFromHex] = useState(() =>
+    getHeaderFadeHexValue(resolveHeaderFade(block?.headerFade).from)
+  )
+  const [headerFadeToHex, setHeaderFadeToHex] = useState(() =>
+    getHeaderFadeHexValue(resolveHeaderFade(block?.headerFade).to)
+  )
   const [categories, setCategories] = useState<Category[]>([])
   const [busyAction, setBusyAction] = useState<BusyAction>(null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
@@ -261,6 +276,10 @@ function BlockEditor({
     applyHeaderImage(url)
   }
 
+  const updateHeaderFade = (patch: Partial<ResolvedHeaderFade>): void => {
+    setHeaderFade((current) => ({ ...current, ...patch }))
+  }
+
   const toggleSpoiler = (target: EventTarget | null): void => {
     if (!(target instanceof Element)) return
 
@@ -295,7 +314,8 @@ function BlockEditor({
         body: draft.body,
         tags: parseTags(draft.tagsText),
         style: compactBlockStyle(style),
-        headerImage: draft.headerImage === '' ? undefined : draft.headerImage
+        headerImage: draft.headerImage === '' ? undefined : draft.headerImage,
+        headerFade: compactHeaderFade(headerFade)
       }
 
       if (block) {
@@ -332,7 +352,8 @@ function BlockEditor({
         body: draft.body,
         tags: parseTags(draft.tagsText),
         style: compactBlockStyle(style),
-        headerImage: draft.headerImage === '' ? undefined : draft.headerImage
+        headerImage: draft.headerImage === '' ? undefined : draft.headerImage,
+        headerFade: compactHeaderFade(headerFade)
       })
       onChanged()
       onClose()
@@ -430,6 +451,8 @@ function BlockEditor({
     }
   }
 
+  const fadeToggleDisabled = busyAction !== null || draft.headerImage === ''
+  const fadeControlsDisabled = fadeToggleDisabled || !headerFade.enabled
   const hasDraftCategory = categories.some((category) => category.key === draft.category)
 
   return (
@@ -581,6 +604,136 @@ function BlockEditor({
                     {headerImageError}
                   </p>
                 )}
+                <div className="block-editor__header-fade">
+                  <label className="block-editor__header-fade-toggle">
+                    <input
+                      type="checkbox"
+                      checked={headerFade.enabled}
+                      onChange={(event) => updateHeaderFade({ enabled: event.target.checked })}
+                      disabled={fadeToggleDisabled}
+                    />
+                    <span>Header fade</span>
+                  </label>
+                  <div className="block-editor__header-fade-grid">
+                    <div className="block-editor__header-fade-control">
+                      <span className="block-editor__header-fade-label">From</span>
+                      <div className="block-editor__header-fade-color-row">
+                        <Button
+                          variant={headerFade.from === 'transparent' ? 'primary' : 'ghost'}
+                          size="sm"
+                          aria-pressed={headerFade.from === 'transparent'}
+                          onClick={() => updateHeaderFade({ from: 'transparent' })}
+                          disabled={fadeControlsDisabled}
+                        >
+                          Transparent
+                        </Button>
+                        <input
+                          className="block-editor__header-fade-color"
+                          type="color"
+                          aria-label="From color"
+                          value={headerFadeFromHex}
+                          onChange={(event) => {
+                            const value = event.target.value
+                            setHeaderFadeFromHex(value)
+                            updateHeaderFade({ from: value })
+                          }}
+                          disabled={fadeControlsDisabled}
+                        />
+                      </div>
+                      <span className="block-editor__header-fade-value">{headerFade.from}</span>
+                    </div>
+                    <div className="block-editor__header-fade-control">
+                      <span className="block-editor__header-fade-label">To</span>
+                      <div className="block-editor__header-fade-color-row">
+                        <Button
+                          variant={headerFade.to === 'var(--surface-raised)' ? 'primary' : 'ghost'}
+                          size="sm"
+                          aria-pressed={headerFade.to === 'var(--surface-raised)'}
+                          onClick={() => updateHeaderFade({ to: 'var(--surface-raised)' })}
+                          disabled={fadeControlsDisabled}
+                        >
+                          Card surface
+                        </Button>
+                        <input
+                          className="block-editor__header-fade-color"
+                          type="color"
+                          aria-label="To color"
+                          value={headerFadeToHex}
+                          onChange={(event) => {
+                            const value = event.target.value
+                            setHeaderFadeToHex(value)
+                            updateHeaderFade({ to: value })
+                          }}
+                          disabled={fadeControlsDisabled}
+                        />
+                      </div>
+                      <span className="block-editor__header-fade-value">{headerFade.to}</span>
+                    </div>
+                    <div className="block-editor__header-fade-control">
+                      <label
+                        htmlFor="block-editor-header-fade-start"
+                        className="block-editor__header-fade-label"
+                      >
+                        Start
+                      </label>
+                      <div className="block-editor__header-fade-range-row">
+                        <input
+                          id="block-editor-header-fade-start"
+                          className="block-editor__header-fade-range"
+                          type="range"
+                          min="0"
+                          max="100"
+                          step="1"
+                          value={headerFade.start}
+                          onChange={(event) =>
+                            updateHeaderFade({ start: Number(event.target.value) })
+                          }
+                          disabled={fadeControlsDisabled}
+                        />
+                        <output
+                          htmlFor="block-editor-header-fade-start"
+                          className="block-editor__header-fade-output"
+                        >
+                          {headerFade.start}%
+                        </output>
+                      </div>
+                    </div>
+                    <div className="block-editor__header-fade-control">
+                      <label
+                        htmlFor="block-editor-header-fade-end"
+                        className="block-editor__header-fade-label"
+                      >
+                        End
+                      </label>
+                      <div className="block-editor__header-fade-range-row">
+                        <input
+                          id="block-editor-header-fade-end"
+                          className="block-editor__header-fade-range"
+                          type="range"
+                          min="0"
+                          max="100"
+                          step="1"
+                          value={headerFade.end}
+                          onChange={(event) =>
+                            updateHeaderFade({ end: Number(event.target.value) })
+                          }
+                          disabled={fadeControlsDisabled}
+                        />
+                        <output
+                          htmlFor="block-editor-header-fade-end"
+                          className="block-editor__header-fade-output"
+                        >
+                          {headerFade.end}%
+                        </output>
+                      </div>
+                    </div>
+                  </div>
+                  {draft.headerImage === '' && (
+                    <p className="block-editor__header-fade-hint">
+                      Add a header image to configure the fade.
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
           </div>

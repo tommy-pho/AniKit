@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { list, listByCategory } from '../store/blockStore'
 import { list as listCategories } from '../store/categoryStore'
 import type { ContentBlock } from '../types/block'
 import type { Category } from '../types/category'
+import { resolveHeaderFade } from '../types/headerFade'
 import Button from './Button'
 import type { CategoryFilterValue } from './CategoryFilter'
 import './BlockGrid.css'
@@ -194,6 +195,16 @@ function BlockGrid({
             ? block.headerImage
             : null
         const showHeaderImage = headerImage !== null && failedHeaderImages[block.id] !== headerImage
+        const headerFade = resolveHeaderFade(block.headerFade)
+        const showHeaderFade = showHeaderImage && headerFade.enabled
+        const headerFadeStyle = showHeaderFade
+          ? ({
+              '--anikit-header-fade-from': headerFade.from,
+              '--anikit-header-fade-to': headerFade.to,
+              '--anikit-header-fade-start': `${headerFade.start}%`,
+              '--anikit-header-fade-end': `${headerFade.end}%`
+            } as CSSProperties)
+          : undefined
 
         return (
           <button
@@ -209,7 +220,13 @@ function BlockGrid({
             }}
           >
             {showHeaderImage && headerImage !== null && (
-              <span className="block-card__header" aria-hidden="true">
+              <span
+                className={`block-card__header${
+                  showHeaderFade ? ' block-card__header--fading' : ''
+                }`}
+                style={headerFadeStyle}
+                aria-hidden="true"
+              >
                 <img
                   className="block-card__header-image"
                   src={headerImage}

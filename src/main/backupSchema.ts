@@ -1,5 +1,6 @@
 import type { ContentBlock } from '../renderer/src/types/block'
 import { isBlockStyle } from '../renderer/src/types/blockStyle'
+import { isHeaderFade } from '../renderer/src/types/headerFade'
 import type { BackupData, BackupSummary } from '../renderer/src/types/backup'
 import type { Category } from '../renderer/src/types/category'
 import type { Link } from '../renderer/src/types/link'
@@ -35,7 +36,8 @@ export function isContentBlock(value: unknown): value is ContentBlock {
     typeof value.createdAt === 'string' &&
     typeof value.updatedAt === 'string' &&
     (value.style === undefined || isBlockStyle(value.style)) &&
-    (value.headerImage === undefined || typeof value.headerImage === 'string')
+    (value.headerImage === undefined || typeof value.headerImage === 'string') &&
+    (value.headerFade === undefined || isHeaderFade(value.headerFade))
   )
 }
 

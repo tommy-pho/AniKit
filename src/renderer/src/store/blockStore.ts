@@ -33,6 +33,9 @@ export async function create(input: CreateBlockInput): Promise<ContentBlock> {
   if (input.headerImage !== undefined) {
     block.headerImage = input.headerImage
   }
+  if (input.headerFade !== undefined) {
+    block.headerFade = { ...input.headerFade }
+  }
 
   const blocks = await readBlocks()
   blocks.push(block)
@@ -71,6 +74,13 @@ export async function update(
       delete updated.headerImage
     } else {
       updated.headerImage = patch.headerImage
+    }
+  }
+  if ('headerFade' in patch) {
+    if (patch.headerFade === undefined) {
+      delete updated.headerFade
+    } else {
+      updated.headerFade = { ...patch.headerFade }
     }
   }
 

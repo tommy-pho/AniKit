@@ -1,4 +1,5 @@
 import type { BlockStyle } from './blockStyle'
+import type { HeaderFade } from './headerFade'
 
 export const BLOCK_CATEGORIES = [
   'qotd',
@@ -24,6 +25,8 @@ export interface ContentBlock {
   style?: BlockStyle
   /** Optional Library card header image URL (https://, http://, or data:image/). */
   headerImage?: string
+  /** Optional Library card header fade settings; absence uses the default fade. */
+  headerFade?: HeaderFade
 }
 
 export type CreateBlockInput = Omit<ContentBlock, 'id' | 'createdAt' | 'updatedAt' | 'tags'> & {
@@ -31,5 +34,8 @@ export type CreateBlockInput = Omit<ContentBlock, 'id' | 'createdAt' | 'updatedA
 }
 
 export type UpdateBlockInput = Partial<
-  Pick<ContentBlock, 'title' | 'category' | 'body' | 'tags' | 'style' | 'headerImage'>
+  Pick<
+    ContentBlock,
+    'title' | 'category' | 'body' | 'tags' | 'style' | 'headerImage' | 'headerFade'
+  >
 >
