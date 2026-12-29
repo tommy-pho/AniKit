@@ -30,6 +30,13 @@
   gap: var(--space-3);
 }
 
+.block-editor__heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
 .block-editor__title {
   color: var(--text-strong);
   font-size: var(--font-size-xl);
@@ -37,8 +44,16 @@
   line-height: var(--line-height-tight);
 }
 
+.block-editor__timestamps {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
 .block-editor__close.button {
   flex: 0 0 auto;
+  align-self: flex-start;
   width: var(--control-height-sm);
   min-width: var(--control-height-sm);
   height: var(--control-height-sm);

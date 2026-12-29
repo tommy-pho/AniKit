@@ -21,6 +21,7 @@ import {
   resolveHeaderFade,
   type ResolvedHeaderFade
 } from '../types/headerFade'
+import { formatBlockDate, formatRelativeDate } from '../utils/blockDates'
 import { copyTextToClipboard } from '../utils/clipboard'
 import Button from './Button'
 import CatboxUploadPanel from './CatboxUploadPanel'
@@ -694,9 +695,19 @@ function BlockEditor({
         aria-labelledby="block-editor-title"
       >
         <div className="block-editor__header">
-          <h2 id="block-editor-title" className="block-editor__title">
-            {block ? 'Edit block' : 'New block'}
-          </h2>
+          <div className="block-editor__heading">
+            <h2 id="block-editor-title" className="block-editor__title">
+              {block ? 'Edit block' : 'New block'}
+            </h2>
+            {block && (
+              <p className="block-editor__timestamps">
+                Created <time dateTime={block.createdAt}>{formatBlockDate(block.createdAt)}</time>
+                {' · '}
+                Updated{' '}
+                <time dateTime={block.updatedAt}>{formatRelativeDate(block.updatedAt)}</time>
+              </p>
+            )}
+          </div>
           <Button
             variant="ghost"
             size="sm"

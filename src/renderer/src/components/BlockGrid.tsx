@@ -1,9 +1,10 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { Fragment, useEffect, useState, type CSSProperties } from 'react'
 import { list, listByCategory } from '../store/blockStore'
 import { list as listCategories } from '../store/categoryStore'
 import type { ContentBlock } from '../types/block'
 import type { Category } from '../types/category'
 import { resolveHeaderFade } from '../types/headerFade'
+import { formatBlockDate, groupBlocksByMonth } from '../utils/blockDates'
 import Button from './Button'
 import type { CategoryFilterValue } from './CategoryFilter'
 import './HeaderFade.css'
@@ -16,18 +17,6 @@ interface BlockGridProps {
   onAddBlock: () => void
 }
 
-const RELATIVE_DATE_FORMATTER = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
-
-const DATE_DIVISIONS: Array<{ amount: number; unit: Intl.RelativeTimeFormatUnit }> = [
-  { amount: 60, unit: 'second' },
-  { amount: 60, unit: 'minute' },
-  { amount: 24, unit: 'hour' },
-  { amount: 7, unit: 'day' },
-  { amount: 4.34524, unit: 'week' },
-  { amount: 12, unit: 'month' },
-  { amount: Number.POSITIVE_INFINITY, unit: 'year' }
-]
-
 const HTML_ENTITIES: Record<string, string> = {
   amp: '&',
   lt: '<',
@@ -35,24 +24,6 @@ const HTML_ENTITIES: Record<string, string> = {
   quot: '"',
   apos: "'",
   nbsp: ' '
-}
-
-function formatRelativeDate(isoDate: string): string {
-  const timestamp = Date.parse(isoDate)
-
-  if (Number.isNaN(timestamp)) return 'Unknown date'
-
-  let duration = (timestamp - Date.now()) / 1000
-
-  for (const division of DATE_DIVISIONS) {
-    if (Math.abs(duration) < division.amount) {
-      return RELATIVE_DATE_FORMATTER.format(Math.round(duration), division.unit)
-    }
-
-    duration /= division.amount
-  }
-
-  return RELATIVE_DATE_FORMATTER.format(Math.round(duration), 'year')
 }
 
 function decodeHtmlEntities(text: string): string {
@@ -182,83 +153,90 @@ function BlockGrid({
   }
 
   const categoriesByKey = new Map(categories.map((item) => [item.key, item]))
+  const monthGroups = groupBlocksByMonth(visibleBlocks)
 
   return (
     <div className="block-grid">
-      {visibleBlocks.map((block) => {
-        const categoryMeta = categoriesByKey.get(block.category)
-        const categoryLabel = categoryMeta?.label ?? block.category
-        const categoryAccent = categoryMeta?.accent ?? 'var(--text-muted)'
-        const isSelected = selectedBlockId === block.id
-        const preview = getBodyPreview(block.body)
-        const headerImage =
-          typeof block.headerImage === 'string' && block.headerImage.trim() !== ''
-            ? block.headerImage
-            : null
-        const showHeaderImage = headerImage !== null && failedHeaderImages[block.id] !== headerImage
-        const headerFade = resolveHeaderFade(block.headerFade)
-        const showHeaderFade = showHeaderImage && headerFade.enabled
-        const headerFadeStyle = showHeaderFade
-          ? ({
-              '--anikit-header-fade-from': headerFade.from,
-              '--anikit-header-fade-to': headerFade.to,
-              '--anikit-header-fade-start': `${headerFade.start}%`,
-              '--anikit-header-fade-end': `${headerFade.end}%`
-            } as CSSProperties)
-          : undefined
+      {monthGroups.map((group) => (
+        <Fragment key={group.key}>
+          <h3 className="block-grid__month-header">{group.heading}</h3>
+          {group.blocks.map((block) => {
+            const categoryMeta = categoriesByKey.get(block.category)
+            const categoryLabel = categoryMeta?.label ?? block.category
+            const categoryAccent = categoryMeta?.accent ?? 'var(--text-muted)'
+            const isSelected = selectedBlockId === block.id
+            const preview = getBodyPreview(block.body)
+            const headerImage =
+              typeof block.headerImage === 'string' && block.headerImage.trim() !== ''
+                ? block.headerImage
+                : null
+            const showHeaderImage =
+              headerImage !== null && failedHeaderImages[block.id] !== headerImage
+            const headerFade = resolveHeaderFade(block.headerFade)
+            const showHeaderFade = showHeaderImage && headerFade.enabled
+            const headerFadeStyle = showHeaderFade
+              ? ({
+                  '--anikit-header-fade-from': headerFade.from,
+                  '--anikit-header-fade-to': headerFade.to,
+                  '--anikit-header-fade-start': `${headerFade.start}%`,
+                  '--anikit-header-fade-end': `${headerFade.end}%`
+                } as CSSProperties)
+              : undefined
 
-        return (
-          <button
-            key={block.id}
-            type="button"
-            className={`block-card${isSelected ? ' block-card--selected' : ''}${
-              showHeaderImage ? ' block-card--with-header' : ''
-            }`}
-            aria-pressed={isSelected}
-            onClick={() => {
-              setSelectedBlockId(block.id)
-              onEditBlock(block)
-            }}
-          >
-            {showHeaderImage && headerImage !== null && (
-              <span
-                className={`block-card__header${
-                  showHeaderFade ? ' block-card__header--fading' : ''
+            return (
+              <button
+                key={block.id}
+                type="button"
+                className={`block-card${isSelected ? ' block-card--selected' : ''}${
+                  showHeaderImage ? ' block-card--with-header' : ''
                 }`}
-                style={headerFadeStyle}
-                aria-hidden="true"
+                aria-pressed={isSelected}
+                onClick={() => {
+                  setSelectedBlockId(block.id)
+                  onEditBlock(block)
+                }}
               >
-                <img
-                  className="block-card__header-image"
-                  src={headerImage}
-                  alt=""
-                  loading="lazy"
-                  referrerPolicy="no-referrer"
-                  onError={() => {
-                    setFailedHeaderImages((current) => ({
-                      ...current,
-                      [block.id]: headerImage
-                    }))
-                  }}
-                />
-              </span>
-            )}
+                {showHeaderImage && headerImage !== null && (
+                  <span
+                    className={`block-card__header${
+                      showHeaderFade ? ' block-card__header--fading' : ''
+                    }`}
+                    style={headerFadeStyle}
+                    aria-hidden="true"
+                  >
+                    <img
+                      className="block-card__header-image"
+                      src={headerImage}
+                      alt=""
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                      onError={() => {
+                        setFailedHeaderImages((current) => ({
+                          ...current,
+                          [block.id]: headerImage
+                        }))
+                      }}
+                    />
+                  </span>
+                )}
 
-            <span className="block-card__meta">
-              <span className="block-card__category" style={{ color: categoryAccent }}>
-                <span className="block-card__category-dot" aria-hidden="true" />
-                {categoryLabel}
-              </span>
-              <time className="block-card__updated" dateTime={block.updatedAt}>
-                Updated {formatRelativeDate(block.updatedAt)}
-              </time>
-            </span>
+                <span className="block-card__meta">
+                  <span className="block-card__category" style={{ color: categoryAccent }}>
+                    <span className="block-card__category-dot" aria-hidden="true" />
+                    {categoryLabel}
+                  </span>
+                  <time className="block-card__date" dateTime={block.createdAt}>
+                    {formatBlockDate(block.createdAt)}
+                  </time>
+                </span>
 
-            <span className="block-card__title">{block.title}</span>
-            <span className="block-card__preview">{preview || 'No preview available.'}</span>
-          </button>
-        )
-      })}
+                <span className="block-card__title">{block.title}</span>
+                <span className="block-card__preview">{preview || 'No preview available.'}</span>
+              </button>
+            )
+          })}
+        </Fragment>
+      ))}
     </div>
   )
 }
