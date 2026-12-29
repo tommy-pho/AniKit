@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import './App.css'
-import brandLogo from './assets/anikit-logo-transparent.png'
+import brandLogo from '../../../icon/ak-logo-v2-transparent.svg'
 import BlockEditor from './components/BlockEditor'
 import BlockGrid from './components/BlockGrid'
 import Button from './components/Button'

@@ -41,8 +41,10 @@
 
 .sidebar__brand-logo {
   display: block;
-  width: auto;
+  width: var(--brand-logo-width);
   height: var(--brand-logo-height);
+  object-fit: cover;
+  object-position: center;
 }
 
 .sidebar__nav-list {
