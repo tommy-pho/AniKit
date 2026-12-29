@@ -23,8 +23,8 @@ import {
 import { copyTextToClipboard } from '../utils/clipboard'
 import Button from './Button'
 import CatboxUploadPanel from './CatboxUploadPanel'
-import EmojiPicker from './EmojiPicker'
 import FontControls from './FontControls'
+import FormattingToolbar from './FormattingToolbar'
 import ToolbarDialog, { type ToolbarDialogField } from './ToolbarDialog'
 import './HeaderFade.css'
 import './BlockEditor.css'
@@ -49,21 +49,6 @@ type ToolbarDialogState =
   | { kind: 'link'; selectedText: string; selectedImageHtml: string | null }
   | { kind: 'image' }
   | { kind: 'image-percent' }
-
-const FORMAT_BUTTONS: Array<{ action: MarkdownFormatAction; label: string }> = [
-  { action: 'bold', label: 'Bold' },
-  { action: 'italic', label: 'Italic' },
-  { action: 'strikethrough', label: 'Strikethrough' },
-  { action: 'spoiler', label: 'Spoiler' },
-  { action: 'center', label: 'Center' },
-  { action: 'header', label: 'Header' },
-  { action: 'quote', label: 'Quote' },
-  { action: 'link', label: 'Link' },
-  { action: 'image', label: 'Image' },
-  { action: 'image-percent', label: 'Image %' },
-  { action: 'youtube', label: 'YouTube' },
-  { action: 'webm', label: 'WebM' }
-]
 
 const COPY_ALL_FEEDBACK_MS = 1500
 const COPY_ALL_TOAST_MS = 4000
@@ -959,53 +944,14 @@ function BlockEditor({
                 Preview
               </Button>
             </div>
-            <div className="block-editor__format-toolbar" role="toolbar" aria-label="Format body">
-              {FORMAT_BUTTONS.map(({ action, label }) => (
-                <Button
-                  key={action}
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => handleFormatMarkdown(action)}
-                  disabled={busyAction !== null}
-                >
-                  {label}
-                </Button>
-              ))}
-              <EmojiPicker disabled={busyAction !== null} onInsert={handleInsertEmoji} />
-              <CatboxUploadPanel disabled={busyAction !== null} onInsert={insertAtSelection} />
-              <Button
-                variant="secondary"
-                size="sm"
-                className={`block-editor__copy-all${
-                  copyAllCopied ? ' block-editor__copy-all--copied' : ''
-                }`}
-                onClick={() => void handleCopyAll()}
-                disabled={busyAction !== null}
-              >
-                {copyAllCopied ? (
-                  <>
-                    <svg
-                      className="block-editor__copy-all-icon"
-                      viewBox="0 0 16 16"
-                      aria-hidden="true"
-                      focusable="false"
-                    >
-                      <path
-                        d="M3.25 8.25 6.5 11.5 12.75 4.75"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                    Copied!
-                  </>
-                ) : (
-                  'Copy All'
-                )}
-              </Button>
-            </div>
+            <FormattingToolbar
+              disabled={busyAction !== null}
+              copyAllCopied={copyAllCopied}
+              onFormat={handleFormatMarkdown}
+              onInsertAtSelection={insertAtSelection}
+              onInsertEmoji={handleInsertEmoji}
+              onCopyAll={() => void handleCopyAll()}
+            />
             <FontControls
               value={style}
               fonts={availableFonts}

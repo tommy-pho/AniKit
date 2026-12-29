@@ -345,6 +345,52 @@
   font-size: var(--font-size-xs);
 }
 
+.settings-view__toolbar-setting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.settings-view__toolbar-color-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.settings-view__toolbar-color {
+  width: var(--control-height-md);
+  height: var(--control-height-md);
+  padding: 0;
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius);
+  background-color: var(--surface-raised);
+  cursor: pointer;
+}
+
+.settings-view__toolbar-color::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.settings-view__toolbar-color::-webkit-color-swatch {
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius);
+}
+
+.settings-view__toolbar-color:focus-visible {
+  outline: var(--focus-ring-width) solid var(--accent);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.settings-view__toolbar-color-value {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius);
+  background-color: var(--surface-muted);
+  color: var(--text-default);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
 .settings-view__confirm {
   display: flex;
   flex-direction: column;

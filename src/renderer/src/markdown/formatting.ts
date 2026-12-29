@@ -1,6 +1,7 @@
 export type MarkdownFormatAction =
   | 'bold'
   | 'italic'
+  | 'underline'
   | 'strikethrough'
   | 'spoiler'
   | 'center'
@@ -11,6 +12,9 @@ export type MarkdownFormatAction =
   | 'image-percent'
   | 'youtube'
   | 'webm'
+  | 'ordered-list'
+  | 'unordered-list'
+  | 'code'
 
 export interface MarkdownFormatEdit {
   value: string
@@ -33,6 +37,7 @@ const WRAPPED_FORMATS: Partial<
 > = {
   bold: { before: '__', after: '__', placeholder: 'text' },
   italic: { before: '_', after: '_', placeholder: 'text' },
+  underline: { before: '<u>', after: '</u>', placeholder: 'text' },
   strikethrough: { before: '~~', after: '~~', placeholder: 'text' },
   spoiler: { before: '~!', after: '!~', placeholder: 'text' },
   center: { before: '~~~', after: '~~~', placeholder: 'text' }
@@ -151,6 +156,19 @@ function insertWrappedUrl(
   }
 }
 
+function wrapFencedCode(value: string, start: number, end: number): MarkdownFormatEdit {
+  const selected = value.slice(start, end)
+  const content = selected || 'text'
+  const contentStart = start + 4
+  const block = `\`\`\`\n${content}\n\`\`\``
+
+  return {
+    value: `${value.slice(0, start)}${block}${value.slice(end)}`,
+    selectionStart: contentStart,
+    selectionEnd: contentStart + content.length
+  }
+}
+
 function prefixLines(
   value: string,
   start: number,
@@ -217,6 +235,12 @@ export function formatMarkdown(
       return { edit: prefixLines(value, start, end, '# ') }
     case 'quote':
       return { edit: prefixLines(value, start, end, '> ') }
+    case 'ordered-list':
+      return { edit: prefixLines(value, start, end, '1. ') }
+    case 'unordered-list':
+      return { edit: prefixLines(value, start, end, '- ') }
+    case 'code':
+      return { edit: wrapFencedCode(value, start, end) }
     case 'link': {
       const imageHtml = getSelectedImageHtml(selected)
 

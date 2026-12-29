@@ -2,6 +2,12 @@ import { useEffect, useState } from 'react'
 import * as blockStore from '../store/blockStore'
 import * as linkStore from '../store/linkStore'
 import type { Link } from '../types/link'
+import {
+  clearEditorToolbarHoverColor,
+  getEditorToolbarHoverColorInputValue,
+  loadEditorToolbarHoverColor,
+  saveEditorToolbarHoverColor
+} from '../utils/editorToolbarPreferences'
 import { getLinkUsage, type LinkUsageKind } from '../utils/linkMarkup'
 import Button from './Button'
 import './SettingsView.css'
@@ -119,6 +125,12 @@ function SettingsView(): React.JSX.Element {
   const [editUrl, setEditUrl] = useState('')
   const [editDisplayText, setEditDisplayText] = useState('')
   const [confirmingDeleteName, setConfirmingDeleteName] = useState<string | null>(null)
+  const [toolbarHoverColor, setToolbarHoverColor] = useState(() =>
+    getEditorToolbarHoverColorInputValue()
+  )
+  const [toolbarHoverCustom, setToolbarHoverCustom] = useState(
+    () => loadEditorToolbarHoverColor() !== null
+  )
 
   useEffect(() => {
     let cancelled = false
@@ -153,6 +165,21 @@ function SettingsView(): React.JSX.Element {
 
     setLinks(next.links)
     setUsage(next.usage)
+  }
+
+  const handleToolbarHoverColorChange = (value: string): void => {
+    const saved = saveEditorToolbarHoverColor(value)
+
+    if (saved === null) return
+
+    setToolbarHoverColor(saved)
+    setToolbarHoverCustom(true)
+  }
+
+  const handleToolbarHoverColorReset = (): void => {
+    clearEditorToolbarHoverColor()
+    setToolbarHoverColor(getEditorToolbarHoverColorInputValue())
+    setToolbarHoverCustom(false)
   }
 
   const handleOpenAdd = (): void => {
@@ -344,7 +371,7 @@ function SettingsView(): React.JSX.Element {
           Settings
         </h2>
         <p className="settings-view__subtitle">
-          Manage the link registry used by your blocks&apos; links and placeholders.
+          Manage the link registry and editor toolbar appearance.
         </p>
       </header>
 
@@ -680,6 +707,51 @@ function SettingsView(): React.JSX.Element {
             })}
           </ul>
         )}
+      </section>
+
+      <section className="settings-view__panel" aria-labelledby="editor-toolbar-title">
+        <div className="settings-view__panel-header">
+          <div className="settings-view__panel-heading">
+            <h3 id="editor-toolbar-title" className="settings-view__panel-title">
+              Editor toolbar
+            </h3>
+            <p className="settings-view__panel-description">
+              Choose the color used when a formatting-toolbar button is hovered or keyboard-focused.
+            </p>
+          </div>
+        </div>
+
+        <div className="settings-view__toolbar-setting">
+          <label
+            htmlFor="settings-editor-toolbar-hover-color"
+            className="settings-view__field-label"
+          >
+            Hover color
+          </label>
+          <div className="settings-view__toolbar-color-row">
+            <input
+              id="settings-editor-toolbar-hover-color"
+              className="settings-view__toolbar-color"
+              type="color"
+              value={toolbarHoverColor}
+              onChange={(event) => handleToolbarHoverColorChange(event.target.value)}
+              aria-describedby="settings-editor-toolbar-hover-hint"
+            />
+            <code className="settings-view__toolbar-color-value">{toolbarHoverColor}</code>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleToolbarHoverColorReset}
+              disabled={!toolbarHoverCustom}
+            >
+              Reset to accent
+            </Button>
+          </div>
+          <p id="settings-editor-toolbar-hover-hint" className="settings-view__hint">
+            Defaults to the theme accent token. Saved locally for this app profile and applied to
+            the editor toolbar without a reload.
+          </p>
+        </div>
       </section>
     </section>
   )
