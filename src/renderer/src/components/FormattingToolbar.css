@@ -50,21 +50,33 @@
 
 .block-editor__format-toolbar .button:hover:not(:disabled),
 .block-editor__format-toolbar .button:focus-visible {
-  border-color: var(--anikit-editor-toolbar-hover, var(--accent));
-  background-color: var(--anikit-editor-toolbar-hover, var(--accent));
-  color: var(--text-on-accent);
+  border-color: var(--hover-accent);
+  background-color: var(--surface-muted);
+  color: var(--hover-accent);
   box-shadow: var(--shadow-none);
 }
 
 .block-editor__format-toolbar .button:focus-visible {
-  outline-color: var(--anikit-editor-toolbar-hover, var(--accent));
+  outline-color: var(--hover-accent);
+}
+
+.block-editor__format-toolbar[data-toolbar-hover-custom='true'] .button:hover:not(:disabled),
+.block-editor__format-toolbar[data-toolbar-hover-custom='true'] .button:focus-visible {
+  border-color: var(--anikit-editor-toolbar-hover);
+  background-color: var(--anikit-editor-toolbar-hover);
+  color: var(--text-on-accent);
+  box-shadow: var(--shadow-none);
+}
+
+.block-editor__format-toolbar[data-toolbar-hover-custom='true'] .button:focus-visible {
+  outline-color: var(--anikit-editor-toolbar-hover);
 }
 
 .block-editor .block-editor__copy-all--copied:not(:disabled),
 .block-editor .block-editor__copy-all--copied:active:not(:disabled) {
   border-color: var(--accent-soft-active);
   background-color: var(--accent-soft);
-  color: var(--accent-active);
+  color: var(--hover-accent);
   box-shadow: var(--shadow-none);
 }
 

@@ -34,7 +34,7 @@
 }
 
 .settings-view__notice--success {
-  color: var(--accent-active);
+  color: var(--accent-foreground);
 }
 
 .settings-view__notice--error {

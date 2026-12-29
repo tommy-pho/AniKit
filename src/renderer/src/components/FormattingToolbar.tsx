@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import type { MarkdownFormatAction } from '../markdown/formatting'
 import {
+  DEFAULT_EDITOR_TOOLBAR_HOVER_COLOR,
   EDITOR_TOOLBAR_HOVER_COLOR_EVENT,
   getEditorToolbarHoverColorCssValue
 } from '../utils/editorToolbarPreferences'
@@ -183,6 +184,9 @@ function FormattingToolbar({
       className="block-editor__format-toolbar"
       role="toolbar"
       aria-label="Format body"
+      data-toolbar-hover-custom={
+        hoverColor !== DEFAULT_EDITOR_TOOLBAR_HOVER_COLOR ? 'true' : 'false'
+      }
       style={toolbarStyle}
     >
       {TOOLBAR_ITEMS.map(({ action, label }) => (

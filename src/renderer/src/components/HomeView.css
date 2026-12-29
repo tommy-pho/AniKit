@@ -14,7 +14,7 @@
 }
 
 .home-view__eyebrow {
-  color: var(--accent-active);
+  color: var(--text-muted);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
   letter-spacing: var(--letter-spacing-tight);
@@ -100,8 +100,8 @@
   width: var(--control-height-md);
   height: var(--control-height-md);
   border-radius: var(--radius);
-  background-color: var(--accent-soft);
-  color: var(--accent-active);
+  background-color: var(--surface-muted);
+  color: var(--text-strong);
 }
 
 .home-quick-nav__icon svg {
@@ -133,8 +133,17 @@
 }
 
 .home-quick-nav__stat {
-  color: var(--accent-active);
+  color: var(--text-muted);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-tight);
+}
+
+.home-quick-nav__tile:hover .home-quick-nav__icon,
+.home-quick-nav__tile:focus-visible .home-quick-nav__icon,
+.home-quick-nav__tile:hover .home-quick-nav__stat,
+.home-quick-nav__tile:focus-visible .home-quick-nav__stat,
+.home-quick-nav__tile:hover .home-quick-nav__name,
+.home-quick-nav__tile:focus-visible .home-quick-nav__name {
+  color: var(--hover-accent);
 }

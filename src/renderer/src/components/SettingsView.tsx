@@ -21,6 +21,8 @@ import {
   saveSpoilerPreviewColor,
   type SpoilerPreviewColorSetting
 } from '../utils/spoilerPreviewPreferences'
+import { APPEARANCE_PREFERENCES_EVENT } from '../utils/themePreferences'
+import AppearanceSettings from './AppearanceSettings'
 import Button from './Button'
 import ColorPicker from './ColorPicker'
 import TagsSettings from './TagsSettings'
@@ -181,6 +183,18 @@ function SettingsView(): React.JSX.Element {
 
     return () => {
       cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    const syncThemeColor = (): void => {
+      setToolbarHoverColor(getEditorToolbarHoverColorInputValue())
+    }
+
+    window.addEventListener(APPEARANCE_PREFERENCES_EVENT, syncThemeColor)
+
+    return () => {
+      window.removeEventListener(APPEARANCE_PREFERENCES_EVENT, syncThemeColor)
     }
   }, [])
 
@@ -420,7 +434,7 @@ function SettingsView(): React.JSX.Element {
           Settings
         </h2>
         <p className="settings-view__subtitle">
-          Manage the link registry and editor toolbar appearance.
+          Manage the link registry, appearance, and editor toolbar preferences.
         </p>
       </header>
 
@@ -432,6 +446,8 @@ function SettingsView(): React.JSX.Element {
           {notice.text}
         </p>
       )}
+
+      <AppearanceSettings />
 
       <section className="settings-view__panel" aria-labelledby="links-title">
         <div className="settings-view__panel-header">
@@ -795,8 +811,9 @@ function SettingsView(): React.JSX.Element {
             </Button>
           </div>
           <p id="settings-editor-toolbar-hover-hint" className="settings-view__hint">
-            Defaults to the theme accent token. Saved locally for this app profile and applied to
-            the editor toolbar without a reload.
+            Uses the selected Accent hover color by default. A custom value here overrides it for
+            the editor toolbar only. Saved locally for this app profile and applied without a
+            reload.
           </p>
         </div>
       </section>

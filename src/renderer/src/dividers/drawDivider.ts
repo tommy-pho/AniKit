@@ -1,3 +1,5 @@
+import { THEME_COLOR_OPTIONS, type ThemeColorOption } from '../types/theme'
+
 export type DividerLineStyle = 'solid' | 'dashed' | 'dotted' | 'double' | 'gradient'
 export type DividerEndCap = 'none' | 'circle' | 'diamond' | 'star'
 export type DividerGlyph = 'none' | 'heart' | 'sparkle' | 'star'
@@ -13,10 +15,7 @@ export interface DividerConfig {
   glyph: DividerGlyph
 }
 
-export interface DividerColorSwatch {
-  token: string
-  label: string
-}
+export type DividerColorSwatch = ThemeColorOption
 
 export const DIVIDER_LIMITS = {
   width: { min: 64, max: 4096 },
@@ -32,18 +31,10 @@ export const DIVIDER_DEFAULTS = {
   glyph: 'none' as DividerGlyph
 }
 
-export const DIVIDER_DEFAULT_COLOR_TOKEN = '--accent'
+export const DIVIDER_DEFAULT_COLOR = THEME_COLOR_OPTIONS[0].hex
 
-/** Palette swatches are token names; the canvas resolves them to the chosen color value. */
-export const DIVIDER_COLOR_SWATCHES: readonly DividerColorSwatch[] = [
-  { token: '--text-strong', label: 'Ink' },
-  { token: '--accent', label: 'Blue' },
-  { token: '--category-anime-review-accent', label: 'Purple' },
-  { token: '--category-manga-review-accent', label: 'Rose' },
-  { token: '--category-banger-accent', label: 'Orange' },
-  { token: '--category-divider-accent', label: 'Teal' },
-  { token: '--text-muted', label: 'Slate' }
-]
+/** Default line colors use the same seven fixed colors as the hover-accent palette. */
+export const DIVIDER_COLOR_SWATCHES: readonly DividerColorSwatch[] = THEME_COLOR_OPTIONS
 
 const FALLBACK_HEX_COLOR = '#000000'
 

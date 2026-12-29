@@ -1,4 +1,5 @@
 import type { BlockCategory } from './block'
+import { getThemeColor } from './theme'
 
 export interface CategoryMetadata {
   label: string
@@ -6,35 +7,37 @@ export interface CategoryMetadata {
   accent: string
 }
 
+export const DEFAULT_CATEGORY_ACCENT = getThemeColor('grey').value
+
 export const CATEGORY_METADATA: Record<BlockCategory, CategoryMetadata> = {
   qotd: {
     label: 'QOTD',
     description: 'Questions, quotes, and prompts for a daily post.',
-    accent: 'var(--category-qotd-accent)'
+    accent: getThemeColor('blue').value
   },
   banger: {
     label: 'Banger',
     description: 'Short standout picks and reactions worth sharing.',
-    accent: 'var(--category-banger-accent)'
+    accent: getThemeColor('orange').value
   },
   'anime-review': {
     label: 'Anime Review',
     description: 'Reviews and episode notes for anime.',
-    accent: 'var(--category-anime-review-accent)'
+    accent: getThemeColor('purple').value
   },
   'manga-review': {
     label: 'Manga Review',
     description: 'Reviews and chapter notes for manga.',
-    accent: 'var(--category-manga-review-accent)'
+    accent: getThemeColor('red').value
   },
   divider: {
     label: 'Divider',
     description: 'Visual breaks and separators for blog posts.',
-    accent: 'var(--category-divider-accent)'
+    accent: getThemeColor('green').value
   },
   other: {
     label: 'Other',
     description: 'Content that does not fit another category.',
-    accent: 'var(--category-other-accent)'
+    accent: getThemeColor('grey').value
   }
 }

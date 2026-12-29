@@ -1,6 +1,6 @@
 export const EDITOR_TOOLBAR_HOVER_COLOR_KEY = 'anikit.editorToolbarHoverColor'
 export const EDITOR_TOOLBAR_HOVER_COLOR_EVENT = 'anikit:editor-toolbar-hover-color'
-export const DEFAULT_EDITOR_TOOLBAR_HOVER_COLOR = 'var(--accent)'
+export const DEFAULT_EDITOR_TOOLBAR_HOVER_COLOR = 'var(--hover-accent)'
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i
 
@@ -87,7 +87,7 @@ export function getEditorToolbarHoverColorInputValue(): string {
 
   if (stored !== null) return stored
 
-  // The native color input needs a resolved #rrggbb value; the toolbar itself
+  // The ColorPicker display needs a resolved #rrggbb value; the toolbar itself
   // still defaults to the token through getEditorToolbarHoverColorCssValue().
   return resolveCssColorToHex(DEFAULT_EDITOR_TOOLBAR_HOVER_COLOR) ?? '#000000'
 }

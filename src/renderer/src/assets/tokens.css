@@ -1,38 +1,23 @@
 :root {
-  color-scheme: light;
-
-  /* Color */
+  /* Global brand, accessibility, and legacy data colors (not themed) */
   --color-transparent: transparent;
-  --surface-canvas: #f8fafc;
-  --surface-raised: #ffffff;
-  --surface-muted: #f1f5f9;
-  --surface-pressed: #e2e8f0;
-  --border-subtle: #e2e8f0;
-  --border-default: #cbd5e1;
-  --border-hover: #94a3b8;
-  --border-pressed: #64748b;
-  --text-strong: #0f172a;
-  --text-default: #334155;
-  --text-muted: #64748b;
-  --text-disabled: #94a3b8;
-  --text-on-accent: #ffffff;
   --brand-surface: #1e2730;
-  --overlay-backdrop: rgb(15 23 42 / 0.35);
-  --feedback-error: #b91c1c;
-  --accent: #2563eb;
-  --accent-hover: #1d4ed8;
-  --accent-active: #1e40af;
-  --accent-soft: #eff6ff;
-  --accent-soft-hover: #dbeafe;
-  --accent-soft-active: #bfdbfe;
-  --category-qotd-accent: var(--accent);
+  --brand-bevel-border: rgb(255 255 255 / 0.18);
+  --brand-bevel-highlight: rgb(255 255 255 / 0.28);
+  --brand-bevel-shade: rgb(0 0 0 / 0.32);
+  --hover-accent: rgb(61, 180, 242);
+
+  /*
+   * Legacy category accents are intentionally fixed: existing stored categories may
+   * reference these tokens and must keep rendering with their original colors.
+   * New/default categories use the shared theme-color palette instead.
+   */
+  --category-qotd-accent: #2563eb;
   --category-banger-accent: #c2410c;
   --category-anime-review-accent: #7c3aed;
   --category-manga-review-accent: #be123c;
   --category-divider-accent: #0f766e;
-  --category-other-accent: var(--text-muted);
-  --spoiler-preview-background: rgb(255 255 255 / 0.28);
-  --spoiler-preview-text-color: #0ea5e9;
+  --category-other-accent: #64748b;
 
   /* Typography */
   --font-sans: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -73,8 +58,8 @@
   --shadow-panel: 0 1px 2px rgb(15 23 42 / 0.04);
   --shadow-control-sm: 0 1px 2px rgb(15 23 42 / 0.07);
   --shadow-control-md: 0 4px 10px rgb(15 23 42 / 0.1);
-  --shadow-accent-sm: 0 1px 2px rgb(37 99 235 / 0.25);
-  --shadow-accent-md: 0 5px 12px rgb(37 99 235 / 0.26);
+  --shadow-accent-sm: 0 1px 2px color-mix(in srgb, var(--accent) 25%, transparent);
+  --shadow-accent-md: 0 5px 12px color-mix(in srgb, var(--accent) 26%, transparent);
 
   /* Motion and focus */
   --transition-fast: 140ms ease;

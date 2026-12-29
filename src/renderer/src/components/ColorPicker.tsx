@@ -39,6 +39,10 @@ interface ColorPickerProps {
   onChange: (value: string) => void
   triggerId?: string
   describedBy?: string
+  displayValue?: string
+  presets?: readonly ColorPreset[]
+  presetsLabel?: string
+  presetsOnly?: boolean
   allowTokens?: boolean
   allowTransparent?: boolean
   onReset?: () => void
@@ -59,6 +63,18 @@ function getDisplayValue(value: string): string {
   if (value.trim().toLowerCase() === 'transparent') return 'Transparent'
 
   return normalizeHexColor(value) ?? value.trim() ?? ''
+}
+
+function colorsEqual(left: string, right: string): boolean {
+  const leftValue = left.trim().toLowerCase()
+  const rightValue = right.trim().toLowerCase()
+
+  if (leftValue === rightValue) return true
+
+  const leftHex = normalizeHexColor(left) ?? resolveCssColorToHex(left)
+  const rightHex = normalizeHexColor(right) ?? resolveCssColorToHex(right)
+
+  return leftHex !== null && leftHex === rightHex
 }
 
 function getNativeInputValue(value: string, hexInput: string): string {
@@ -86,6 +102,10 @@ function ColorPicker({
   onChange,
   triggerId,
   describedBy,
+  displayValue,
+  presets,
+  presetsLabel,
+  presetsOnly = false,
   allowTokens = false,
   allowTransparent = false,
   onReset,
@@ -111,6 +131,8 @@ function ColorPicker({
   }, [])
 
   const regularPresets = useMemo(() => {
+    if (presets !== undefined) return [...presets]
+
     if (allowTokens) return [...COLOR_PICKER_PRESETS]
 
     const resolvedTokens: ColorPreset[] = COLOR_PICKER_TOKEN_PRESETS.flatMap((preset) => {
@@ -120,12 +142,16 @@ function ColorPicker({
     })
 
     return [...COLOR_PICKER_PRESETS, ...resolvedTokens]
-  }, [allowTokens])
+  }, [allowTokens, presets])
 
   useEffect(() => {
     if (!isOpen) return
 
-    hexInputRef.current?.focus({ preventScroll: true })
+    if (presetsOnly) {
+      popoverRef.current?.focus({ preventScroll: true })
+    } else {
+      hexInputRef.current?.focus({ preventScroll: true })
+    }
 
     const handleOutsideMouseDown = (event: MouseEvent): void => {
       if (rootRef.current?.contains(event.target as Node)) return
@@ -148,7 +174,7 @@ function ColorPicker({
       document.removeEventListener('mousedown', handleOutsideMouseDown, true)
       document.removeEventListener('keydown', handleKeyDown)
     }
-  }, [closePopover, isOpen])
+  }, [closePopover, isOpen, presetsOnly])
 
   useLayoutEffect(() => {
     if (!isOpen) return
@@ -263,14 +289,14 @@ function ColorPicker({
         aria-expanded={isOpen}
         aria-controls={isOpen ? popoverId : undefined}
         aria-describedby={describedById}
-        title={getDisplayValue(value)}
+        title={displayValue ?? getDisplayValue(value)}
         disabled={disabled}
         onClick={handleOpen}
       >
         <span className="color-picker__swatch" aria-hidden="true">
           <span className="color-picker__swatch-fill" />
         </span>
-        <code className="color-picker__current">{getDisplayValue(value)}</code>
+        <code className="color-picker__current">{displayValue ?? getDisplayValue(value)}</code>
       </Button>
 
       {isOpen && (
@@ -280,6 +306,7 @@ function ColorPicker({
           className="color-picker__popover"
           role="dialog"
           aria-label={`${label} picker`}
+          tabIndex={-1}
           style={{
             left: `${layout.left}px`,
             top: layout.top === null ? 'auto' : `${layout.top}px`,
@@ -288,44 +315,50 @@ function ColorPicker({
             maxHeight: `${layout.maxHeight}px`
           }}
         >
-          <div className="color-picker__preview-row">
-            <span className="color-picker__preview" style={previewStyle} aria-hidden="true">
-              <span className="color-picker__preview-fill" />
-            </span>
-            <div className="color-picker__hex-field">
-              <label htmlFor={hexInputId} className="color-picker__field-label">
-                Hex color
-              </label>
-              <input
-                ref={hexInputRef}
-                id={hexInputId}
-                className="color-picker__hex-input"
-                type="text"
-                value={hexInput}
-                placeholder="#rrggbb"
-                autoComplete="off"
-                spellCheck={false}
-                aria-invalid={hexError !== null}
-                aria-describedby={hexError !== null ? hexErrorId : undefined}
-                onChange={(event) => handleHexChange(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key !== 'Enter') return
+          {!presetsOnly && (
+            <div className="color-picker__preview-row">
+              <span className="color-picker__preview" style={previewStyle} aria-hidden="true">
+                <span className="color-picker__preview-fill" />
+              </span>
+              <div className="color-picker__hex-field">
+                <label htmlFor={hexInputId} className="color-picker__field-label">
+                  Hex color
+                </label>
+                <input
+                  ref={hexInputRef}
+                  id={hexInputId}
+                  className="color-picker__hex-input"
+                  type="text"
+                  value={hexInput}
+                  placeholder="#rrggbb"
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-invalid={hexError !== null}
+                  aria-describedby={hexError !== null ? hexErrorId : undefined}
+                  onChange={(event) => handleHexChange(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Enter') return
 
-                  event.preventDefault()
-                  event.stopPropagation()
-                }}
-              />
+                    event.preventDefault()
+                    event.stopPropagation()
+                  }}
+                />
+              </div>
             </div>
-          </div>
-          {hexError !== null && (
+          )}
+          {!presetsOnly && hexError !== null && (
             <p id={hexErrorId} className="color-picker__error" role="alert">
               {hexError}
             </p>
           )}
 
           <div className="color-picker__section">
-            <span className="color-picker__section-label">Presets</span>
-            <div className="color-picker__preset-grid" role="group" aria-label="Color presets">
+            <span className="color-picker__section-label">{presetsLabel ?? 'Presets'}</span>
+            <div
+              className="color-picker__preset-grid"
+              role="group"
+              aria-label={presetsLabel ?? 'Color presets'}
+            >
               {regularPresets.map((preset) => (
                 <button
                   key={`${preset.label}:${preset.value}`}
@@ -333,7 +366,7 @@ function ColorPicker({
                   className="color-picker__preset"
                   style={{ '--color-picker-preview': preset.value } as CSSProperties}
                   aria-label={preset.label}
-                  aria-pressed={normalizeHexColor(value) === normalizeHexColor(preset.value)}
+                  aria-pressed={colorsEqual(value, preset.value)}
                   title={`${preset.label} · ${preset.value}`}
                   onClick={() => chooseColor(preset.value)}
                 >
@@ -343,7 +376,7 @@ function ColorPicker({
             </div>
           </div>
 
-          {allowTokens && (
+          {allowTokens && !presetsOnly && (
             <div className="color-picker__section">
               <span className="color-picker__section-label">Theme tokens</span>
               <div
@@ -370,33 +403,35 @@ function ColorPicker({
             </div>
           )}
 
-          <div className="color-picker__footer">
-            <label className="color-picker__native-field">
-              <span>Custom</span>
-              <input
-                className="color-picker__native"
-                type="color"
-                value={nativeValue}
-                aria-label={`${label} custom color`}
-                onChange={(event) => applyColor(event.target.value)}
-              />
-            </label>
-            {allowTransparent && (
-              <Button
-                variant={isTransparent ? 'primary' : 'secondary'}
-                size="sm"
-                aria-pressed={isTransparent}
-                onClick={() => chooseColor('transparent')}
-              >
-                Transparent
-              </Button>
-            )}
-            {onReset !== undefined && (
-              <Button variant="secondary" size="sm" onClick={handleReset}>
-                {resetLabel}
-              </Button>
-            )}
-          </div>
+          {!presetsOnly && (
+            <div className="color-picker__footer">
+              <label className="color-picker__native-field">
+                <span>Custom</span>
+                <input
+                  className="color-picker__native"
+                  type="color"
+                  value={nativeValue}
+                  aria-label={`${label} custom color`}
+                  onChange={(event) => applyColor(event.target.value)}
+                />
+              </label>
+              {allowTransparent && (
+                <Button
+                  variant={isTransparent ? 'primary' : 'secondary'}
+                  size="sm"
+                  aria-pressed={isTransparent}
+                  onClick={() => chooseColor('transparent')}
+                >
+                  Transparent
+                </Button>
+              )}
+              {onReset !== undefined && (
+                <Button variant="secondary" size="sm" onClick={handleReset}>
+                  {resetLabel}
+                </Button>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

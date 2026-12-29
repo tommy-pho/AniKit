@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
 import * as blockStore from '../store/blockStore'
 import * as categoryStore from '../store/categoryStore'
+import { DEFAULT_CATEGORY_ACCENT } from '../types/categories'
 import type { Category } from '../types/category'
+import { THEME_COLOR_OPTIONS } from '../types/theme'
 import Button from './Button'
+import ColorPicker from './ColorPicker'
 import './CategoriesView.css'
 
 interface CategoriesViewProps {
@@ -14,28 +17,9 @@ interface Notice {
   text: string
 }
 
-interface AccentOption {
-  token: string
-  label: string
-}
-
 type BusyAction = 'add' | 'rename' | 'delete' | 'accent' | null
 
 const OTHER_CATEGORY_KEY = 'other'
-const DEFAULT_ACCENT_TOKEN = '--category-other-accent'
-
-const ACCENT_OPTIONS: readonly AccentOption[] = [
-  { token: '--category-qotd-accent', label: 'QOTD' },
-  { token: '--category-banger-accent', label: 'Banger' },
-  { token: '--category-anime-review-accent', label: 'Anime Review' },
-  { token: '--category-manga-review-accent', label: 'Manga Review' },
-  { token: '--category-divider-accent', label: 'Divider' },
-  { token: '--category-other-accent', label: 'Neutral' }
-]
-
-function accentValue(token: string): string {
-  return `var(${token})`
-}
 
 function formatBlockCount(count: number): string {
   return `${count} ${count === 1 ? 'block' : 'blocks'}`
@@ -90,26 +74,24 @@ function resolveAccentHex(accent: string): string | null {
 
 function getAccentInputValue(accent: string): string {
   return (
-    resolveAccentHex(accent) ?? resolveAccentHex('var(--text-muted)') ?? rgbChannelsToHex(0, 0, 0)
+    resolveAccentHex(accent) ??
+    resolveAccentHex(DEFAULT_CATEGORY_ACCENT) ??
+    rgbChannelsToHex(0, 0, 0)
   )
 }
 
-/** Accepts only the supported accent tokens or a normalized #rrggbb user color. */
+/** Accepts a theme-palette value or a normalized #rrggbb user color. */
 function normalizeAccentInput(value: string): string | null {
   const trimmed = value.trim()
+  const paletteOption = THEME_COLOR_OPTIONS.find((option) => option.value === trimmed)
+
+  if (paletteOption) return paletteOption.value
+
   const hex = normalizeHexColor(trimmed)
 
   if (hex !== null) return hex
 
-  const match = /^var\(\s*(--[a-z0-9-]+)\s*\)$/i.exec(trimmed)
-
-  if (!match) return null
-
-  const tokenValue = accentValue(match[1].toLowerCase())
-
-  return ACCENT_OPTIONS.some((option) => accentValue(option.token) === tokenValue)
-    ? tokenValue
-    : null
+  return null
 }
 
 function getErrorMessage(error: unknown, fallback: string): string {
@@ -152,7 +134,7 @@ function CategoriesView({ onCategoriesChanged }: CategoriesViewProps): React.JSX
   const [adding, setAdding] = useState(false)
   const [addLabel, setAddLabel] = useState('')
   const [addDescription, setAddDescription] = useState('')
-  const [addAccent, setAddAccent] = useState(accentValue(DEFAULT_ACCENT_TOKEN))
+  const [addAccent, setAddAccent] = useState(DEFAULT_CATEGORY_ACCENT)
   const [renamingKey, setRenamingKey] = useState<string | null>(null)
   const [renameLabel, setRenameLabel] = useState('')
   const [confirmingDeleteKey, setConfirmingDeleteKey] = useState<string | null>(null)
@@ -207,7 +189,7 @@ function CategoriesView({ onCategoriesChanged }: CategoriesViewProps): React.JSX
     setAdding(false)
     setAddLabel('')
     setAddDescription('')
-    setAddAccent(accentValue(DEFAULT_ACCENT_TOKEN))
+    setAddAccent(DEFAULT_CATEGORY_ACCENT)
     setNotice(null)
   }
 
@@ -248,7 +230,7 @@ function CategoriesView({ onCategoriesChanged }: CategoriesViewProps): React.JSX
       setAdding(false)
       setAddLabel('')
       setAddDescription('')
-      setAddAccent(accentValue(DEFAULT_ACCENT_TOKEN))
+      setAddAccent(DEFAULT_CATEGORY_ACCENT)
       setNotice({
         kind: 'success',
         text: `Added category "${created.label}" with key "${created.key}".`
@@ -505,45 +487,43 @@ function CategoriesView({ onCategoriesChanged }: CategoriesViewProps): React.JSX
           >
             <span className="categories-view__accent-label">Accent</span>
             <div className="categories-view__swatches">
-              {ACCENT_OPTIONS.map((option) => {
-                const tokenValue = accentValue(option.token)
-                const isActive = addAccent === tokenValue
+              {THEME_COLOR_OPTIONS.map((option) => {
+                const isActive = resolveAccentHex(addAccent) === option.hex
 
                 return (
                   <Button
-                    key={option.token}
+                    key={option.id}
                     variant="ghost"
                     size="sm"
                     className={`categories-view__swatch-button${
                       isActive ? ' categories-view__swatch-button--active' : ''
                     }`}
-                    style={{ backgroundColor: `var(${option.token})` }}
+                    style={{ backgroundColor: option.value }}
                     aria-label={`Use ${option.label} accent for new category`}
                     aria-pressed={isActive}
-                    title={option.label}
+                    title={`${option.label} · ${option.value}`}
                     disabled={busyAction === 'add'}
-                    onClick={() => setAddAccent(tokenValue)}
+                    onClick={() => setAddAccent(option.value)}
                   >
                     <span className="categories-view__swatch-label" aria-hidden="true" />
                   </Button>
                 )
               })}
             </div>
-            <label className="categories-view__custom-color" htmlFor="category-add-color">
+            <div className="categories-view__custom-color">
               <span>Custom</span>
-              <input
-                id="category-add-color"
-                type="color"
+              <ColorPicker
+                triggerId="category-add-color"
+                label="Custom accent color for new category"
                 value={getAccentInputValue(addAccent)}
-                aria-label="Custom accent color for new category"
-                disabled={busyAction === 'add'}
-                onChange={(event) => {
-                  const hex = normalizeHexColor(event.target.value)
+                onChange={(value) => {
+                  const normalized = normalizeAccentInput(value)
 
-                  if (hex !== null) setAddAccent(hex)
+                  if (normalized !== null) setAddAccent(normalized)
                 }}
+                disabled={busyAction === 'add'}
               />
-            </label>
+            </div>
           </div>
 
           <div className="categories-view__form-actions">
@@ -590,7 +570,7 @@ function CategoriesView({ onCategoriesChanged }: CategoriesViewProps): React.JSX
                   <span
                     className="categories-view__row-swatch"
                     style={{
-                      backgroundColor: category.accent.trim() || accentValue(DEFAULT_ACCENT_TOKEN)
+                      backgroundColor: category.accent.trim() || DEFAULT_CATEGORY_ACCENT
                     }}
                     aria-hidden="true"
                   />
@@ -726,44 +706,39 @@ function CategoriesView({ onCategoriesChanged }: CategoriesViewProps): React.JSX
                   >
                     <span className="categories-view__accent-label">Accent</span>
                     <div className="categories-view__swatches">
-                      {ACCENT_OPTIONS.map((option) => {
-                        const tokenValue = accentValue(option.token)
-                        const isActive = category.accent.trim() === tokenValue
+                      {THEME_COLOR_OPTIONS.map((option) => {
+                        const isActive = resolveAccentHex(category.accent) === option.hex
 
                         return (
                           <Button
-                            key={option.token}
+                            key={option.id}
                             variant="ghost"
                             size="sm"
                             className={`categories-view__swatch-button${
                               isActive ? ' categories-view__swatch-button--active' : ''
                             }`}
-                            style={{ backgroundColor: `var(${option.token})` }}
+                            style={{ backgroundColor: option.value }}
                             aria-label={`Use ${option.label} accent for ${category.label}`}
                             aria-pressed={isActive}
-                            title={option.label}
+                            title={`${option.label} · ${option.value}`}
                             disabled={rowBusy}
-                            onClick={() => void handleAccentChange(category, tokenValue)}
+                            onClick={() => void handleAccentChange(category, option.value)}
                           >
                             <span className="categories-view__swatch-label" aria-hidden="true" />
                           </Button>
                         )
                       })}
                     </div>
-                    <label
-                      className="categories-view__custom-color"
-                      htmlFor={`category-accent-${category.id}`}
-                    >
+                    <div className="categories-view__custom-color">
                       <span>Custom</span>
-                      <input
-                        id={`category-accent-${category.id}`}
-                        type="color"
+                      <ColorPicker
+                        triggerId={`category-accent-${category.id}`}
+                        label={`Custom accent color for ${category.label}`}
                         value={accentHex}
-                        aria-label={`Custom accent color for ${category.label}`}
+                        onChange={(value) => void handleAccentChange(category, value)}
                         disabled={rowBusy}
-                        onChange={(event) => void handleAccentChange(category, event.target.value)}
                       />
-                    </label>
+                    </div>
                   </div>
                 )}
               </li>

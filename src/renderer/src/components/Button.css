@@ -68,14 +68,14 @@
 .button--secondary:hover:not(:disabled) {
   border-color: var(--border-hover);
   background-color: var(--surface-muted);
-  color: var(--text-strong);
+  color: var(--hover-accent);
   box-shadow: var(--shadow-control-md);
 }
 
 .button--ghost:hover:not(:disabled) {
   border-color: var(--accent-soft);
   background-color: var(--accent-soft);
-  color: var(--accent-hover);
+  color: var(--hover-accent);
   box-shadow: var(--shadow-none);
 }
 
@@ -83,6 +83,11 @@
 .button:focus-visible {
   outline: var(--focus-ring-width) solid var(--accent);
   outline-offset: var(--focus-ring-offset);
+}
+
+.button--secondary:focus-visible,
+.button--ghost:focus-visible {
+  color: var(--hover-accent);
 }
 
 /* Active */
@@ -103,7 +108,7 @@
 .button--ghost:active:not(:disabled) {
   border-color: var(--accent-soft-hover);
   background-color: var(--accent-soft-hover);
-  color: var(--accent-active);
+  color: var(--hover-accent);
   box-shadow: var(--shadow-none);
 }
 
@@ -115,7 +120,7 @@
 .button--primary:disabled {
   border-color: var(--accent-soft-active);
   background-color: var(--accent-soft-active);
-  color: var(--accent-active);
+  color: var(--accent-foreground);
   box-shadow: var(--shadow-none);
 }
 

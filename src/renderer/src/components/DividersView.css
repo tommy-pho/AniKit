@@ -49,7 +49,7 @@
 }
 
 .dividers-view__notice--success {
-  color: var(--accent-active);
+  color: var(--accent-foreground);
 }
 
 .dividers-view__notice--error {
@@ -260,44 +260,6 @@
 
 .dividers-view__swatch-label {
   display: none;
-}
-
-.dividers-view__custom-color {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--text-default);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  line-height: var(--line-height-tight);
-  cursor: pointer;
-}
-
-.dividers-view__custom-color input[type='color'] {
-  width: var(--control-height-sm);
-  height: var(--control-height-sm);
-  padding: 0;
-  border: var(--border-width) solid var(--border-default);
-  border-radius: var(--radius);
-  background-color: var(--surface-raised);
-  cursor: pointer;
-}
-
-.dividers-view__custom-color input[type='color']::-webkit-color-swatch-wrapper {
-  padding: 0;
-}
-
-.dividers-view__custom-color input[type='color']::-webkit-color-swatch {
-  border: var(--border-width) solid var(--border-default);
-  border-radius: var(--radius);
-}
-
-.dividers-view__color-value {
-  color: var(--text-muted);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-medium);
-  font-variant-numeric: tabular-nums;
-  line-height: var(--line-height-tight);
 }
 
 .dividers-view__decoration-row {

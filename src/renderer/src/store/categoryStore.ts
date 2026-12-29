@@ -1,9 +1,9 @@
 import type { Category } from '../types/category'
+import { DEFAULT_CATEGORY_ACCENT } from '../types/categories'
 import * as blockStore from './blockStore'
 
 const OTHER_CATEGORY_KEY = 'other'
 const RESERVED_CATEGORY_KEYS = new Set(['all'])
-const NEUTRAL_ACCENT = 'var(--text-muted)'
 
 async function readCategories(): Promise<Category[]> {
   return window.api.readCategories()
@@ -65,7 +65,7 @@ export async function add(input: {
     key: createUniqueKey(label, categories),
     label,
     description: input.description ?? '',
-    accent: input.accent ?? NEUTRAL_ACCENT
+    accent: input.accent ?? DEFAULT_CATEGORY_ACCENT
   }
 
   categories.push(category)

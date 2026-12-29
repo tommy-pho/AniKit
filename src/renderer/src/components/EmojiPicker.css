@@ -7,14 +7,14 @@
 .emoji-picker__trigger[aria-expanded='true'] {
   border-color: var(--accent-soft-active);
   background-color: var(--accent-soft);
-  color: var(--accent-active);
+  color: var(--hover-accent);
   box-shadow: var(--shadow-none);
 }
 
 .emoji-picker__trigger[aria-expanded='true']:hover:not(:disabled) {
   border-color: var(--accent-soft-active);
   background-color: var(--accent-soft-hover);
-  color: var(--accent-active);
+  color: var(--hover-accent);
   box-shadow: var(--shadow-none);
 }
 

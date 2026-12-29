@@ -139,7 +139,7 @@
 
 .date-picker__day--today {
   border-color: var(--accent-soft-active);
-  color: var(--accent-active);
+  color: var(--hover-accent);
   font-weight: var(--font-weight-semibold);
 }
 

@@ -7,14 +7,14 @@
 .catbox-upload__trigger[aria-expanded='true'] {
   border-color: var(--accent-soft-active);
   background-color: var(--accent-soft);
-  color: var(--accent-active);
+  color: var(--hover-accent);
   box-shadow: var(--shadow-none);
 }
 
 .catbox-upload__trigger[aria-expanded='true']:hover:not(:disabled) {
   border-color: var(--accent-soft-active);
   background-color: var(--accent-soft-hover);
-  color: var(--accent-active);
+  color: var(--hover-accent);
   box-shadow: var(--shadow-none);
 }
 
@@ -118,7 +118,7 @@
 
 .catbox-upload__status {
   margin: 0;
-  color: var(--accent-active);
+  color: var(--accent-foreground);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-normal);

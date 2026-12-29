@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   DIVIDER_COLOR_SWATCHES,
-  DIVIDER_DEFAULT_COLOR_TOKEN,
+  DIVIDER_DEFAULT_COLOR,
   DIVIDER_DEFAULTS,
   DIVIDER_LIMITS,
   normalizeHexColor,
@@ -12,6 +12,7 @@ import {
   type DividerLineStyle
 } from '../dividers/drawDivider'
 import Button from './Button'
+import ColorPicker from './ColorPicker'
 import './DividersView.css'
 
 const LINE_STYLES: Array<{ value: DividerLineStyle; label: string }> = [
@@ -41,12 +42,6 @@ interface Notice {
   text: string
 }
 
-function readTokenColor(token: string): string {
-  const value = getComputedStyle(document.documentElement).getPropertyValue(token).trim()
-
-  return normalizeHexColor(value, '')
-}
-
 function parseDimension(
   value: string,
   limits: { min: number; max: number },
@@ -62,27 +57,16 @@ function parseDimension(
 function DividersView(): React.JSX.Element {
   const [widthInput, setWidthInput] = useState(String(DIVIDER_DEFAULTS.width))
   const [heightInput, setHeightInput] = useState(String(DIVIDER_DEFAULTS.height))
-  const [color, setColor] = useState(() => readTokenColor(DIVIDER_DEFAULT_COLOR_TOKEN) || '#2563eb')
+  const [color, setColor] = useState(DIVIDER_DEFAULT_COLOR)
   const [lineStyle, setLineStyle] = useState<DividerLineStyle>(DIVIDER_DEFAULTS.style)
   const [label, setLabel] = useState(DIVIDER_DEFAULTS.label)
   const [endCap, setEndCap] = useState<DividerEndCap>(DIVIDER_DEFAULTS.endCap)
   const [glyph, setGlyph] = useState<DividerGlyph>(DIVIDER_DEFAULTS.glyph)
   const [matchDecorationColor, setMatchDecorationColor] = useState(true)
-  const [decorationColor, setDecorationColor] = useState(
-    () => readTokenColor(DIVIDER_DEFAULT_COLOR_TOKEN) || '#2563eb'
-  )
+  const [decorationColor, setDecorationColor] = useState(DIVIDER_DEFAULT_COLOR)
   const [exporting, setExporting] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
-
-  const swatchColors = useMemo(
-    () =>
-      DIVIDER_COLOR_SWATCHES.map((swatch) => ({
-        ...swatch,
-        value: readTokenColor(swatch.token)
-      })),
-    []
-  )
 
   const width = parseDimension(widthInput, DIVIDER_LIMITS.width, DIVIDER_DEFAULTS.width)
   const height = parseDimension(heightInput, DIVIDER_LIMITS.height, DIVIDER_DEFAULTS.height)
@@ -250,41 +234,38 @@ function DividersView(): React.JSX.Element {
             <h3 className="dividers-view__group-title">Line color</h3>
             <div className="dividers-view__color-controls">
               <div className="dividers-view__swatches" role="group" aria-label="Line color palette">
-                {swatchColors.map((swatch) => {
-                  const isActive = swatch.value !== '' && color === swatch.value
+                {DIVIDER_COLOR_SWATCHES.map((swatch) => {
+                  const isActive = color === swatch.hex
 
                   return (
                     <Button
-                      key={swatch.token}
+                      key={swatch.id}
                       variant="ghost"
                       size="sm"
                       className={`dividers-view__swatch${
                         isActive ? ' dividers-view__swatch--active' : ''
                       }`}
-                      style={{ backgroundColor: `var(${swatch.token})` }}
+                      style={{ backgroundColor: swatch.value }}
                       aria-label={`Use ${swatch.label} line color`}
                       aria-pressed={isActive}
-                      title={swatch.label}
-                      onClick={() => {
-                        if (swatch.value !== '') setColor(swatch.value)
-                      }}
+                      title={`${swatch.label} · ${swatch.value}`}
+                      onClick={() => setColor(swatch.hex)}
                     >
                       <span className="dividers-view__swatch-label" aria-hidden="true" />
                     </Button>
                   )
                 })}
               </div>
-              <label className="dividers-view__custom-color" htmlFor="divider-custom-color">
-                <span>Custom</span>
-                <input
-                  id="divider-custom-color"
-                  type="color"
-                  value={color}
-                  aria-label="Custom line color"
-                  onChange={(event) => setColor(event.target.value)}
-                />
-              </label>
-              <span className="dividers-view__color-value">{color.toUpperCase()}</span>
+              <ColorPicker
+                triggerId="divider-custom-color"
+                label="Custom line color"
+                value={color}
+                onChange={(value) => {
+                  const hex = normalizeHexColor(value, '')
+
+                  if (hex !== '') setColor(hex)
+                }}
+              />
             </div>
           </div>
 
@@ -383,19 +364,16 @@ function DividersView(): React.JSX.Element {
               </label>
 
               {!matchDecorationColor && (
-                <label className="dividers-view__custom-color" htmlFor="divider-decoration-color">
-                  <span>Custom</span>
-                  <input
-                    id="divider-decoration-color"
-                    type="color"
-                    value={decorationColor}
-                    aria-label="Custom decoration color"
-                    onChange={(event) => setDecorationColor(event.target.value)}
-                  />
-                  <span className="dividers-view__color-value">
-                    {decorationColor.toUpperCase()}
-                  </span>
-                </label>
+                <ColorPicker
+                  triggerId="divider-decoration-color"
+                  label="Custom decoration color"
+                  value={decorationColor}
+                  onChange={(value) => {
+                    const hex = normalizeHexColor(value, '')
+
+                    if (hex !== '') setDecorationColor(hex)
+                  }}
+                />
               )}
 
               <p className="dividers-view__hint">

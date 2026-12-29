@@ -57,7 +57,7 @@
 }
 
 .gif-maker__notice--success {
-  color: var(--accent-active);
+  color: var(--accent-foreground);
 }
 
 .gif-maker__notice--error {

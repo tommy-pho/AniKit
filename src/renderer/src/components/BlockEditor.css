@@ -341,14 +341,14 @@
 .block-editor__preview-toggle[aria-pressed='true'] {
   border-color: var(--accent-soft-active);
   background-color: var(--accent-soft);
-  color: var(--accent-active);
+  color: var(--hover-accent);
   box-shadow: var(--shadow-none);
 }
 
 .block-editor__preview-toggle[aria-pressed='true']:hover:not(:disabled) {
   border-color: var(--accent-soft-active);
   background-color: var(--accent-soft-hover);
-  color: var(--accent-active);
+  color: var(--hover-accent);
 }
 
 .block-editor__body-layout {
@@ -405,7 +405,7 @@
 }
 
 .block-editor__status {
-  color: var(--accent-active);
+  color: var(--accent-foreground);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-tight);
@@ -530,12 +530,13 @@
 }
 
 .anikit-preview a[href]:not(.anikit-embed) {
-  color: var(--accent);
+  color: var(--text-default);
   text-decoration: underline;
 }
 
-.anikit-preview a[href]:not(.anikit-embed):hover {
-  color: var(--accent-active);
+.anikit-preview a[href]:not(.anikit-embed):hover,
+.anikit-preview a[href]:not(.anikit-embed):focus-visible {
+  color: var(--hover-accent);
 }
 
 .anikit-preview a[href].anikit-image-link {
@@ -792,6 +793,13 @@
   background-color: var(--surface-muted);
 }
 
+.anikit-preview .anikit-video-embed__poster:hover .anikit-video-embed__kind,
+.anikit-preview .anikit-video-embed__poster:focus-visible .anikit-video-embed__kind,
+.anikit-preview .anikit-video-embed__poster:hover .anikit-video-embed__action,
+.anikit-preview .anikit-video-embed__poster:focus-visible .anikit-video-embed__action {
+  color: var(--hover-accent);
+}
+
 .anikit-preview .anikit-video-embed__poster:focus-visible {
   outline: var(--focus-ring-width) solid var(--accent);
   outline-offset: calc(var(--focus-ring-offset) * -1);
@@ -809,7 +817,7 @@
 }
 
 .anikit-preview .anikit-video-embed__action {
-  color: var(--accent-active);
+  color: var(--text-default);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-normal);
