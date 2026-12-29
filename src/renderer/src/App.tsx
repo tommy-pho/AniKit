@@ -10,8 +10,9 @@ import ComposeView from './components/ComposeView'
 import DividersView from './components/DividersView'
 import GifMakerView from './components/GifMakerView'
 import HomeView from './components/HomeView'
+import ProfileMenu from './components/ProfileMenu'
 import SettingsView from './components/SettingsView'
-import { APP_SECTIONS, type AppSection } from './types/section'
+import { SIDEBAR_SECTIONS, type AppSection } from './types/section'
 import type { BackupSummary } from './types/backup'
 import type { ContentBlock } from './types/block'
 
@@ -183,7 +184,7 @@ function App(): React.JSX.Element {
         </h1>
         <nav aria-label="Primary">
           <ul className="sidebar__nav-list">
-            {APP_SECTIONS.map((item) => {
+            {SIDEBAR_SECTIONS.map((item) => {
               const isActive = item === activeSection
 
               return (
@@ -205,6 +206,12 @@ function App(): React.JSX.Element {
       </aside>
 
       <main className="main">
+        <header className="app-chrome" aria-label="Application">
+          <ProfileMenu
+            onOpenSettings={() => handleSelectSection('Settings')}
+            settingsActive={activeSection === 'Settings'}
+          />
+        </header>
         {activeSection === 'Home' ? (
           <HomeView onNavigate={handleSelectSection} />
         ) : activeSection === 'Library' && composeOpen ? (

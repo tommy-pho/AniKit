@@ -15,6 +15,7 @@ import type { DividerExportResult } from '../renderer/src/types/divider'
 import type { GifExportResult, GifSourcePickResult } from '../renderer/src/types/gifMaker'
 import type { Link } from '../renderer/src/types/link'
 import type { PostExportResult } from '../renderer/src/types/postExport'
+import type { ProfileImagePickResult } from '../renderer/src/types/profile'
 
 export interface AnikitApi {
   readBlocks: () => Promise<ContentBlock[]>
@@ -33,6 +34,7 @@ export interface AnikitApi {
   exportPost: (content: string) => Promise<PostExportResult>
   pickCatboxFile: () => Promise<CatboxPickResult>
   uploadCatboxFile: (input: CatboxUploadInput) => Promise<CatboxUploadResult>
+  pickProfileImage: () => Promise<ProfileImagePickResult>
   getPathForFile: (file: File) => string
   getInstalledFonts: () => Promise<string[]>
 }

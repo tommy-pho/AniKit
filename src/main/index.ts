@@ -1,4 +1,4 @@
-import { app, shell, BrowserWindow, Menu, ipcMain, dialog, session } from 'electron'
+import { app, shell, BrowserWindow, Menu, ipcMain, dialog, session, nativeImage } from 'electron'
 import type { OpenDialogOptions, SaveDialogOptions, WebContents } from 'electron'
 import { openAsBlob, promises as fs } from 'fs'
 import { basename, dirname, extname, join } from 'path'
@@ -35,6 +35,13 @@ import type { DividerExportResult } from '../renderer/src/types/divider'
 import type { GifExportResult, GifSourcePickResult } from '../renderer/src/types/gifMaker'
 import type { Link } from '../renderer/src/types/link'
 import type { PostExportResult } from '../renderer/src/types/postExport'
+import {
+  PROFILE_AVATAR_DATA_URL_MAX_LENGTH,
+  PROFILE_AVATAR_MAX_DIMENSION,
+  PROFILE_IMAGE_EXTENSIONS,
+  PROFILE_IMAGE_MAX_BYTES,
+  type ProfileImagePickResult
+} from '../renderer/src/types/profile'
 
 const BLOCKS_FILE_NAME = 'anikit-blocks.json'
 const BLOCKS_READ_CHANNEL = 'blocks:read'
@@ -54,6 +61,7 @@ const CATBOX_PICK_FILE_CHANNEL = 'catbox:pick-file'
 const CATBOX_UPLOAD_CHANNEL = 'catbox:upload'
 const INSTALLED_FONTS_CHANNEL = 'fonts:get-installed'
 const POST_EXPORT_CHANNEL = 'post:export'
+const PROFILE_PICK_IMAGE_CHANNEL = 'profile:pick-image'
 
 // Existing dev profiles keep the previous seed until the JSON file (and legacy
 // "anikit.blocks" localStorage key, if present) is cleared. Seeding never rewrites existing blocks.
@@ -924,6 +932,80 @@ function registerCatboxHandlers(): void {
   )
 }
 
+function registerProfileHandlers(): void {
+  ipcMain.handle(PROFILE_PICK_IMAGE_CHANNEL, async (event): Promise<ProfileImagePickResult> => {
+    try {
+      const options: OpenDialogOptions = {
+        title: 'Choose profile picture',
+        properties: ['openFile'],
+        filters: [{ name: 'Images', extensions: [...PROFILE_IMAGE_EXTENSIONS] }]
+      }
+      const owner = BrowserWindow.fromWebContents(event.sender)
+      const selection = owner
+        ? await dialog.showOpenDialog(owner, options)
+        : await dialog.showOpenDialog(options)
+
+      if (selection.canceled || selection.filePaths.length === 0) return { status: 'canceled' }
+
+      const filePath = selection.filePaths[0]
+      let fileSize: number
+
+      try {
+        const stats = await fs.stat(filePath)
+
+        if (!stats.isFile()) {
+          return { status: 'error', message: 'The selected profile picture could not be read.' }
+        }
+
+        fileSize = stats.size
+      } catch {
+        return { status: 'error', message: 'The selected profile picture could not be read.' }
+      }
+
+      if (fileSize > PROFILE_IMAGE_MAX_BYTES) {
+        return { status: 'error', message: 'Profile pictures must be 5 MB or smaller.' }
+      }
+
+      const image = nativeImage.createFromPath(filePath)
+
+      if (image.isEmpty()) {
+        return { status: 'error', message: 'Choose a valid image file.' }
+      }
+
+      const size = image.getSize()
+      const longestEdge = Math.max(size.width, size.height)
+      const scale = Math.min(1, PROFILE_AVATAR_MAX_DIMENSION / Math.max(1, longestEdge))
+      const avatar =
+        scale < 1
+          ? image.resize({
+              width: Math.max(1, Math.round(size.width * scale)),
+              height: Math.max(1, Math.round(size.height * scale)),
+              quality: 'good'
+            })
+          : image
+      const bytes = avatar.toPNG()
+
+      if (bytes.length === 0) {
+        return { status: 'error', message: 'Choose a valid image file.' }
+      }
+
+      const dataUrl = `data:image/png;base64,${bytes.toString('base64')}`
+
+      if (dataUrl.length > PROFILE_AVATAR_DATA_URL_MAX_LENGTH) {
+        return {
+          status: 'error',
+          message: 'This profile picture is too large to store. Choose a smaller image.'
+        }
+      }
+
+      return { status: 'selected', fileName: basename(filePath), dataUrl }
+    } catch (error) {
+      console.error('[profile] Could not read the selected profile picture.', error)
+      return { status: 'error', message: 'The selected profile picture could not be read.' }
+    }
+  })
+}
+
 const LOCAL_FONT_QUERY = `(async () => {
   if (typeof queryLocalFonts !== 'function') return null
   try {
@@ -1028,6 +1110,7 @@ app.whenReady().then(() => {
   registerPostHandlers()
   registerCatboxHandlers()
   registerFontHandlers()
+  registerProfileHandlers()
 
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.anikit.app')

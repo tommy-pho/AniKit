@@ -16,6 +16,7 @@ import type { DividerExportResult } from '../renderer/src/types/divider'
 import type { GifExportResult, GifSourcePickResult } from '../renderer/src/types/gifMaker'
 import type { Link } from '../renderer/src/types/link'
 import type { PostExportResult } from '../renderer/src/types/postExport'
+import type { ProfileImagePickResult } from '../renderer/src/types/profile'
 
 const BLOCKS_READ_CHANNEL = 'blocks:read'
 const BLOCKS_WRITE_CHANNEL = 'blocks:write'
@@ -34,6 +35,7 @@ const CATBOX_PICK_FILE_CHANNEL = 'catbox:pick-file'
 const CATBOX_UPLOAD_CHANNEL = 'catbox:upload'
 const INSTALLED_FONTS_CHANNEL = 'fonts:get-installed'
 const POST_EXPORT_CHANNEL = 'post:export'
+const PROFILE_PICK_IMAGE_CHANNEL = 'profile:pick-image'
 const LEGACY_BLOCKS_STORAGE_KEY = 'anikit.blocks'
 
 function readLegacyBlocks(): string | null {
@@ -71,6 +73,8 @@ const api = {
   pickCatboxFile: (): Promise<CatboxPickResult> => ipcRenderer.invoke(CATBOX_PICK_FILE_CHANNEL),
   uploadCatboxFile: (input: CatboxUploadInput): Promise<CatboxUploadResult> =>
     ipcRenderer.invoke(CATBOX_UPLOAD_CHANNEL, input),
+  pickProfileImage: (): Promise<ProfileImagePickResult> =>
+    ipcRenderer.invoke(PROFILE_PICK_IMAGE_CHANNEL),
   getPathForFile: (file: File): string => webUtils.getPathForFile(file),
   getInstalledFonts: (): Promise<string[]> => ipcRenderer.invoke(INSTALLED_FONTS_CHANNEL)
 }

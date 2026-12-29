@@ -8,10 +8,17 @@ It is aimed at people who write AniList-flavoured markdown, reuse quotes, “ban
 
 ### Home
 
-- **Home** is the first sidebar item and the default view when AniKit opens. Library, Categories, Dividers, GIF Maker, and Settings follow in their original order.
+- **Home** is the first sidebar item and the default view when AniKit opens. The sidebar contains Home, Library, Categories, Dividers, and GIF Maker; Settings is reached from the profile menu described below.
 - A large plain-text greeting rotates on every Home mount and reload from six templates: time-of-day “Good morning/afternoon/evening”, “Welcome back”, “Ready to draft some posts?”, “What are we creating today?”, “Let’s shape your next post.”, and “A fresh start for your next idea.” The display name is appended when set; an empty display name produces the name-less form. The last greeting ID is remembered in localStorage (`anikit.lastHomeGreeting`), so the next mount cannot repeat it.
 - The **Display name** preference in Settings defaults to **Photon** and is stored in localStorage (`anikit.homeDisplayName`). Leaving it empty produces name-less greetings.
 - Quick-navigation cards for Library, Categories, Dividers, GIF Maker, and Settings include a one-line description, an inline SVG icon, and shared Button keyboard behavior. Library, Categories, and Settings also show live counts from the existing stores (blocks, categories, links); Dividers and GIF Maker show no stat.
+
+### Profile menu
+
+- A circular profile avatar sits at the top-right of the application chrome, outside the sidebar and available on every view. The default is the bundled `assets/profile-icon.png`, rendered as a circle with `object-fit: cover`. If the bundled or uploaded image cannot be loaded, a neutral monogram circle is shown using the first character of the display name (uppercase), or `?` when the name is empty.
+- Hovering or keyboard-focusing the avatar opens a bounded dropdown anchored below it with a 170ms opacity-only fade and no scale or jump. The menu stays open while the pointer moves between the avatar and the panel, closing 180ms after the pointer leaves both; Escape or an outside click also closes it, and Escape returns focus to the avatar. The header line reuses the Settings → Home **Display name**. The only items are **Upload profile picture**, **Remove profile picture** (disabled while the default is showing), and **Settings**.
+- Clicking the avatar or **Upload profile picture** opens a native image-only file dialog through the main process. Selected files over 5 MB or unreadable images are rejected with a visible error. A valid image is resized so its longest edge is at most 256px, encoded as a PNG data URL, and stored in localStorage under `anikit.profileAvatar` only; the stored data URL is capped at 512 KiB and oversized values are rejected with a visible error. **Remove profile picture** clears that key and restores the bundled default. The avatar is cosmetic: there is no login or account system, no username/email account field, and no AniList API call. It is not part of the JSON store or backups and does not change the CSP.
+- Settings does not appear in the sidebar. It is reached from the profile dropdown, and the Home quick-nav Settings tile remains and opens the same view. When Settings is active, no sidebar item is marked current; the avatar receives an accent active ring with `aria-current="page"`, and the Settings menu item is marked active with `aria-current="page"`.
 
 ### Library
 
