@@ -7,6 +7,7 @@ import { resolveHeaderFade } from '../types/headerFade'
 import { formatBlockDisplayDate, groupBlocksByMonth } from '../utils/blockDates'
 import Button from './Button'
 import type { CategoryFilterValue } from './CategoryFilter'
+import { TagPills } from './TagControls'
 import './HeaderFade.css'
 import './BlockGrid.css'
 
@@ -166,6 +167,8 @@ function BlockGrid({
             const categoryAccent = categoryMeta?.accent ?? 'var(--text-muted)'
             const isSelected = selectedBlockId === block.id
             const preview = getBodyPreview(block.body)
+            const description =
+              typeof block.description === 'string' ? block.description.trim() : ''
             const headerImage =
               typeof block.headerImage === 'string' && block.headerImage.trim() !== ''
                 ? block.headerImage
@@ -233,8 +236,11 @@ function BlockGrid({
                   </time>
                 </span>
 
+                <TagPills tags={block.tags} />
                 <span className="block-card__title">{block.title}</span>
-                <span className="block-card__preview">{preview || 'No preview available.'}</span>
+                <span className="block-card__preview">
+                  {description || preview || 'No preview available.'}
+                </span>
               </button>
             )
           })}

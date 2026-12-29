@@ -13,6 +13,7 @@ import {
 import { create, remove, update } from '../store/blockStore'
 import { list as listCategories } from '../store/categoryStore'
 import { resolve } from '../store/linkStore'
+import { normalizeTagList } from '../tags/tagCatalog'
 import type { ContentBlock } from '../types/block'
 import { compactBlockStyle, resolveBlockStyle, type ResolvedBlockStyle } from '../types/blockStyle'
 import type { Category } from '../types/category'
@@ -39,6 +40,7 @@ import Button from './Button'
 import CatboxUploadPanel from './CatboxUploadPanel'
 import FontControls from './FontControls'
 import FormattingToolbar from './FormattingToolbar'
+import { TagSelector } from './TagControls'
 import ToolbarDialog, { type ToolbarDialogField } from './ToolbarDialog'
 import './HeaderFade.css'
 import './BlockEditor.css'
@@ -52,12 +54,15 @@ interface BlockEditorProps {
 
 interface BlockDraft {
   title: string
+  description: string
   category: string
   createdDate: string
   headerImage: string
   body: string
-  tagsText: string
+  tags: string[]
 }
+
+type StringDraftField = Exclude<keyof BlockDraft, 'tags'>
 
 type BusyAction = 'save' | 'duplicate' | 'delete' | null
 type ToolbarDialogState =
@@ -73,13 +78,6 @@ const HEADER_IMAGE_URL_ERROR = 'Enter a valid http:// or https:// image URL.'
 const LINK_URL_ERROR = 'Enter a valid http:// or https:// link URL.'
 const TOOLBAR_IMAGE_URL_ERROR = 'Enter a valid http://, https://, or data:image/ image URL.'
 const VIDEO_URL_ERROR = 'Enter a valid http:// or https:// video URL.'
-
-function parseTags(tagsText: string): string[] {
-  return tagsText
-    .split(',')
-    .map((tag) => tag.trim())
-    .filter(Boolean)
-}
 
 function parseHttpUrl(value: string): string | null {
   const trimmed = value.trim()
@@ -195,11 +193,12 @@ function BlockEditor({
 }: BlockEditorProps): React.JSX.Element {
   const [draft, setDraft] = useState<BlockDraft>(() => ({
     title: block?.title ?? '',
+    description: block?.description ?? '',
     category: block?.category ?? defaultCategory,
     createdDate: getBlockCreatedDateInputValue(block),
     headerImage: block?.headerImage ?? '',
     body: block?.body ?? '',
-    tagsText: block?.tags.join(', ') ?? ''
+    tags: normalizeTagList(block?.tags ?? [])
   }))
   const [headerImageUrl, setHeaderImageUrl] = useState(block?.headerImage ?? '')
   const [headerImageError, setHeaderImageError] = useState<string | null>(null)
@@ -390,7 +389,7 @@ function BlockEditor({
     textarea.setSelectionRange(selection.selectionStart, selection.selectionEnd)
   }, [draft.body])
 
-  const updateField = (field: keyof BlockDraft, value: string): void => {
+  const updateField = (field: StringDraftField, value: string): void => {
     setDraft((current) => ({ ...current, [field]: value }))
     if (field === 'body') {
       setCopied(false)
@@ -666,6 +665,12 @@ function BlockEditor({
     return value
   }
 
+  const getDescription = (): string | undefined => {
+    const value = draft.description.trim()
+
+    return value === '' ? undefined : value
+  }
+
   const handleSave = async (): Promise<void> => {
     if (busyAction !== null) return
 
@@ -675,9 +680,10 @@ function BlockEditor({
     try {
       const input = {
         title: draft.title,
+        description: getDescription(),
         category: draft.category,
         body: draft.body,
-        tags: parseTags(draft.tagsText),
+        tags: normalizeTagList(draft.tags),
         createdDate: getCreatedDateOverride(),
         style: compactBlockStyle(style),
         headerImage: draft.headerImage === '' ? undefined : draft.headerImage,
@@ -714,9 +720,10 @@ function BlockEditor({
     try {
       await create({
         title: `${draft.title} (copy)`,
+        description: getDescription(),
         category: draft.category,
         body: draft.body,
-        tags: parseTags(draft.tagsText),
+        tags: normalizeTagList(draft.tags),
         createdDate: getCreatedDateOverride(),
         style: compactBlockStyle(style),
         headerImage: draft.headerImage === '' ? undefined : draft.headerImage,
@@ -902,6 +909,20 @@ function BlockEditor({
               onChange={(event) => updateField('title', event.target.value)}
               placeholder="Short label"
               autoFocus
+            />
+          </div>
+
+          <div className="block-editor__field">
+            <label htmlFor="block-editor-description" className="block-editor__label">
+              Brief description
+            </label>
+            <input
+              id="block-editor-description"
+              className="block-editor__control"
+              type="text"
+              value={draft.description}
+              onChange={(event) => updateField('description', event.target.value)}
+              placeholder="Short summary for the Library card"
             />
           </div>
 
@@ -1247,16 +1268,11 @@ function BlockEditor({
           </div>
 
           <div className="block-editor__field">
-            <label htmlFor="block-editor-tags" className="block-editor__label">
-              Tags
-            </label>
-            <input
-              id="block-editor-tags"
-              className="block-editor__control"
-              type="text"
-              value={draft.tagsText}
-              onChange={(event) => updateField('tagsText', event.target.value)}
-              placeholder="Comma-separated, e.g. anime, review"
+            <span className="block-editor__label">Tags</span>
+            <TagSelector
+              value={draft.tags}
+              onChange={(tags) => setDraft((current) => ({ ...current, tags }))}
+              disabled={busyAction !== null}
             />
           </div>
 

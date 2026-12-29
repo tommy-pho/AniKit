@@ -177,7 +177,7 @@ function createEmbedExtension(
       const poster = `<span class="anikit-video-embed__poster" role="button" tabindex="0" aria-label="Play ${label} video"><span class="anikit-video-embed__kind">${label}</span><span class="anikit-video-embed__action">Click to play</span></span>`
 
       if (name === 'youtube') {
-        return `<span class="anikit-video-embed anikit-video-embed--youtube"><iframe class="anikit-video-embed__player" title="YouTube video player" allow="encrypted-media; picture-in-picture; web-share" allowfullscreen data-anikit-src="${source}"></iframe>${poster}</span>`
+        return `<span class="anikit-video-embed anikit-video-embed--youtube"><iframe class="anikit-video-embed__player" title="YouTube video player" allow="encrypted-media; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" data-anikit-src="${source}"></iframe>${poster}</span>`
       }
 
       return `<span class="anikit-video-embed anikit-video-embed--webm"><video class="anikit-video-embed__player" controls preload="none" playsinline data-anikit-src="${source}"></video>${poster}</span>`
@@ -400,6 +400,7 @@ function configurePurifier(): void {
       node.removeAttribute('srcdoc')
       node.setAttribute('allowfullscreen', '')
       node.setAttribute('allow', 'encrypted-media; picture-in-picture; web-share')
+      node.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin')
     }
 
     if (tagName === 'video') {
@@ -497,6 +498,7 @@ function sanitizePreviewHtml(rawHtml: string): string {
       'tabindex',
       'allowfullscreen',
       'allow',
+      'referrerpolicy',
       'controls',
       'preload',
       'playsinline',

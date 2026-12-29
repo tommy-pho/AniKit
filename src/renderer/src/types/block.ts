@@ -19,6 +19,8 @@ export interface ContentBlock {
   /** Raw markdown/HTML. Stored and returned exactly as supplied. */
   body: string
   tags: string[]
+  /** Optional short Library-card summary; falls back to the body preview. */
+  description?: string
   createdAt: string
   updatedAt: string
   /** Optional YYYY-MM-DD display override; falls back to createdAt's local date. */
@@ -38,6 +40,14 @@ export type CreateBlockInput = Omit<ContentBlock, 'id' | 'createdAt' | 'updatedA
 export type UpdateBlockInput = Partial<
   Pick<
     ContentBlock,
-    'title' | 'category' | 'body' | 'tags' | 'style' | 'headerImage' | 'headerFade' | 'createdDate'
+    | 'title'
+    | 'category'
+    | 'body'
+    | 'tags'
+    | 'description'
+    | 'style'
+    | 'headerImage'
+    | 'headerFade'
+    | 'createdDate'
   >
 >

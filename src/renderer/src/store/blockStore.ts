@@ -39,6 +39,9 @@ export async function create(input: CreateBlockInput): Promise<ContentBlock> {
   if (input.createdDate !== undefined) {
     block.createdDate = input.createdDate
   }
+  if (input.description !== undefined) {
+    block.description = input.description
+  }
 
   const blocks = await readBlocks()
   blocks.push(block)
@@ -91,6 +94,13 @@ export async function update(
       delete updated.createdDate
     } else {
       updated.createdDate = patch.createdDate
+    }
+  }
+  if ('description' in patch) {
+    if (patch.description === undefined) {
+      delete updated.description
+    } else {
+      updated.description = patch.description
     }
   }
 

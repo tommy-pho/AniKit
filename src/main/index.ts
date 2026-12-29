@@ -1,4 +1,4 @@
-import { app, shell, BrowserWindow, Menu, ipcMain, dialog } from 'electron'
+import { app, shell, BrowserWindow, Menu, ipcMain, dialog, session } from 'electron'
 import type { OpenDialogOptions, SaveDialogOptions, WebContents } from 'electron'
 import { openAsBlob, promises as fs } from 'fs'
 import { basename, dirname, extname, join } from 'path'
@@ -956,6 +956,30 @@ function registerFontHandlers(): void {
   })
 }
 
+/**
+ * Packaged renderer pages load from file://, whose opaque origin sends no
+ * useful Referer. YouTube rejects embedded players without one (Error 153).
+ * Supply a stable app referer only for the two YouTube embed endpoints.
+ */
+function registerYouTubeEmbedReferer(): void {
+  session.defaultSession.webRequest.onBeforeSendHeaders(
+    {
+      urls: ['https://www.youtube.com/embed/*', 'https://www.youtube-nocookie.com/embed/*']
+    },
+    (details, callback) => {
+      const hasReferer = Object.keys(details.requestHeaders).some(
+        (name) => name.toLowerCase() === 'referer' && details.requestHeaders[name].trim() !== ''
+      )
+
+      if (!hasReferer) {
+        details.requestHeaders.Referer = 'https://com.anikit.app/'
+      }
+
+      callback({ requestHeaders: details.requestHeaders })
+    }
+  )
+}
+
 function createWindow(): void {
   Menu.setApplicationMenu(null)
 
@@ -996,6 +1020,7 @@ function createWindow(): void {
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 app.whenReady().then(() => {
+  registerYouTubeEmbedReferer()
   registerStorageHandlers()
   registerBackupHandlers()
   registerDividerHandlers()

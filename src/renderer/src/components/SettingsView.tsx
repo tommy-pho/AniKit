@@ -17,6 +17,7 @@ import {
   type SpoilerPreviewColorSetting
 } from '../utils/spoilerPreviewPreferences'
 import Button from './Button'
+import TagsSettings from './TagsSettings'
 import './SettingsView.css'
 
 interface Notice {
@@ -858,6 +859,8 @@ function SettingsView(): React.JSX.Element {
           </p>
         </div>
       </section>
+
+      <TagsSettings />
     </section>
   )
 }
