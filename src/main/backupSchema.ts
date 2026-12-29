@@ -34,7 +34,8 @@ export function isContentBlock(value: unknown): value is ContentBlock {
     value.tags.every((tag) => typeof tag === 'string') &&
     typeof value.createdAt === 'string' &&
     typeof value.updatedAt === 'string' &&
-    (value.style === undefined || isBlockStyle(value.style))
+    (value.style === undefined || isBlockStyle(value.style)) &&
+    (value.headerImage === undefined || typeof value.headerImage === 'string')
   )
 }
 

@@ -7,10 +7,13 @@ import {
 import Button from './Button'
 import './CatboxUploadPanel.css'
 
-interface CatboxUploadPanelProps {
+interface CatboxUploadPanelBaseProps {
   disabled?: boolean
-  onInsert: (markup: string) => void
 }
+
+type CatboxUploadPanelProps =
+  | (CatboxUploadPanelBaseProps & { mode?: 'body'; onInsert: (markup: string) => void })
+  | (CatboxUploadPanelBaseProps & { mode: 'header'; onHeaderImage: (url: string) => void })
 
 interface PanelLayout {
   horizontalAlign: 'left' | 'right'
@@ -72,10 +75,9 @@ function escapeHtmlAttribute(value: string): string {
     .replace(/>/g, '&gt;')
 }
 
-function CatboxUploadPanel({
-  disabled = false,
-  onInsert
-}: CatboxUploadPanelProps): React.JSX.Element {
+function CatboxUploadPanel(props: CatboxUploadPanelProps): React.JSX.Element {
+  const { disabled = false } = props
+  const isHeaderMode = props.mode === 'header'
   const [isOpen, setIsOpen] = useState(false)
   const [selectedFile, setSelectedFile] = useState<CatboxFileInfo | null>(null)
   const [isDragging, setIsDragging] = useState(false)
@@ -318,6 +320,12 @@ function CatboxUploadPanel({
       const result = await window.api.uploadCatboxFile(selectedFile.input)
 
       if (result.status === 'uploaded') {
+        if (props.mode === 'header') {
+          props.onHeaderImage(result.url)
+          closePanel()
+          return
+        }
+
         setUrl(result.url)
         setStatus('Uploaded to Catbox')
       } else {
@@ -344,12 +352,12 @@ function CatboxUploadPanel({
   }
 
   const handleInsert = (format: 'markdown' | 'html'): void => {
-    if (!url) return
+    if (!url || props.mode === 'header') return
 
     const markup =
       format === 'markdown' ? `img%(${url})` : `<img src="${escapeHtmlAttribute(url)}" width="50%">`
 
-    onInsert(markup)
+    props.onInsert(markup)
     closePanel()
   }
 
@@ -376,7 +384,7 @@ function CatboxUploadPanel({
         disabled={isBusy}
         onClick={handleToggle}
       >
-        Upload to Catbox
+        {isHeaderMode ? 'Choose image' : 'Upload to Catbox'}
       </Button>
 
       {isOpen && (

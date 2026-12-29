@@ -22,6 +22,8 @@ export interface ContentBlock {
   updatedAt: string
   /** Optional presentation metadata; never includes the raw body. */
   style?: BlockStyle
+  /** Optional Library card header image URL (https://, http://, or data:image/). */
+  headerImage?: string
 }
 
 export type CreateBlockInput = Omit<ContentBlock, 'id' | 'createdAt' | 'updatedAt' | 'tags'> & {
@@ -29,5 +31,5 @@ export type CreateBlockInput = Omit<ContentBlock, 'id' | 'createdAt' | 'updatedA
 }
 
 export type UpdateBlockInput = Partial<
-  Pick<ContentBlock, 'title' | 'category' | 'body' | 'tags' | 'style'>
+  Pick<ContentBlock, 'title' | 'category' | 'body' | 'tags' | 'style' | 'headerImage'>
 >

@@ -12,6 +12,7 @@ It is aimed at people who write AniList-flavoured markdown, reuse quotes, “ban
 - Filter by category and search titles, bodies, and tags (case-insensitive).
 - Add, edit, duplicate, and delete blocks; Copy resolves `{{link:name}}` placeholders from the local link registry when a matching link exists (unknown placeholders stay unchanged).
 - **Compose post** in the Library header opens a full-width Compose view for assembling selected blocks. The selected order can be changed with Up/Down or Remove buttons. Non-empty raw bodies are joined with one blank line; empty bodies are skipped. `{{link:name}}` placeholders are resolved across the combined text with the same resolver as editor Copy (unknown placeholders stay raw), and the result is shown as read-only plain text with block and character counts. **Copy post** uses the same clipboard helper as the editor; **Export post** writes `anikit-post-YYYY-MM-DD.md` through a Markdown save dialog. Selection and order are local React state and are not persisted.
+- Blocks can have an optional **Header image**. In the block editor, **Choose image** reuses the Catbox upload panel and sets the returned HTTPS URL; alternatively, paste a direct `http://` or `https://` URL and confirm it with **Use URL**. Invalid direct URLs show a visible error. **Remove** clears the image. Library cards render a set header edge-to-edge above the category/date/title/preview at a fixed 16:9 cover crop; cards without one keep their existing layout, and images that fail to load are omitted. The optional `headerImage` string is carried in backups, including `data:image/` values.
 - Categories come from the local JSON data. Six defaults ship with the app (QOTD, Banger, Anime Review, Manga Review, Divider, Other); custom categories are supported by the data layer and can come in through a backup import.
 
 ### Categories
@@ -70,6 +71,7 @@ It is aimed at people who write AniList-flavoured markdown, reuse quotes, “ban
 - Export all blocks, categories, and links to a JSON backup file.
 - Import a backup file after validation: AniKit shows the current and imported block/category/link counts and replaces the whole library only after you confirm.
 - The live data file keeps the shape `{ blocks, categories, links }` in the app's Electron user-data folder (`anikit-blocks.json`). It is plain, local JSON.
+- Blocks may optionally carry `style` and `headerImage` fields; backups without either remain valid, and both are preserved when present.
 
 ## Requirements
 

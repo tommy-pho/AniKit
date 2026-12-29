@@ -119,6 +119,7 @@ function BlockGrid({
     categories: Category[]
   } | null>(null)
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null)
+  const [failedHeaderImages, setFailedHeaderImages] = useState<Record<string, string>>({})
 
   useEffect(() => {
     let cancelled = false
@@ -188,18 +189,43 @@ function BlockGrid({
         const categoryAccent = categoryMeta?.accent ?? 'var(--text-muted)'
         const isSelected = selectedBlockId === block.id
         const preview = getBodyPreview(block.body)
+        const headerImage =
+          typeof block.headerImage === 'string' && block.headerImage.trim() !== ''
+            ? block.headerImage
+            : null
+        const showHeaderImage = headerImage !== null && failedHeaderImages[block.id] !== headerImage
 
         return (
           <button
             key={block.id}
             type="button"
-            className={`block-card${isSelected ? ' block-card--selected' : ''}`}
+            className={`block-card${isSelected ? ' block-card--selected' : ''}${
+              showHeaderImage ? ' block-card--with-header' : ''
+            }`}
             aria-pressed={isSelected}
             onClick={() => {
               setSelectedBlockId(block.id)
               onEditBlock(block)
             }}
           >
+            {showHeaderImage && headerImage !== null && (
+              <span className="block-card__header" aria-hidden="true">
+                <img
+                  className="block-card__header-image"
+                  src={headerImage}
+                  alt=""
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  onError={() => {
+                    setFailedHeaderImages((current) => ({
+                      ...current,
+                      [block.id]: headerImage
+                    }))
+                  }}
+                />
+              </span>
+            )}
+
             <span className="block-card__meta">
               <span className="block-card__category" style={{ color: categoryAccent }}>
                 <span className="block-card__category-dot" aria-hidden="true" />

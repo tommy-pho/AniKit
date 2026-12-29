@@ -30,6 +30,9 @@ export async function create(input: CreateBlockInput): Promise<ContentBlock> {
   if (input.style !== undefined) {
     block.style = { ...input.style }
   }
+  if (input.headerImage !== undefined) {
+    block.headerImage = input.headerImage
+  }
 
   const blocks = await readBlocks()
   blocks.push(block)
@@ -61,6 +64,13 @@ export async function update(
       delete updated.style
     } else {
       updated.style = { ...patch.style }
+    }
+  }
+  if ('headerImage' in patch) {
+    if (patch.headerImage === undefined || patch.headerImage === '') {
+      delete updated.headerImage
+    } else {
+      updated.headerImage = patch.headerImage
     }
   }
 

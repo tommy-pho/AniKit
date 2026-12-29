@@ -26,6 +26,7 @@ interface BlockEditorProps {
 interface BlockDraft {
   title: string
   category: string
+  headerImage: string
   body: string
   tagsText: string
 }
@@ -49,12 +50,29 @@ const FORMAT_BUTTONS: Array<{ action: MarkdownFormatAction; label: string }> = [
 
 const COPY_ALL_FEEDBACK_MS = 1500
 const COPY_ALL_TOAST_MS = 4000
+const HEADER_IMAGE_URL_ERROR = 'Enter a valid http:// or https:// image URL.'
 
 function parseTags(tagsText: string): string[] {
   return tagsText
     .split(',')
     .map((tag) => tag.trim())
     .filter(Boolean)
+}
+
+function parseHeaderImageUrl(value: string): string | null {
+  const trimmed = value.trim()
+
+  if (trimmed === '' || !/^https?:\/\//i.test(trimmed)) return null
+
+  try {
+    const url = new URL(trimmed)
+
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
+
+    return trimmed
+  } catch {
+    return null
+  }
 }
 
 function BlockEditor({
@@ -66,9 +84,13 @@ function BlockEditor({
   const [draft, setDraft] = useState<BlockDraft>(() => ({
     title: block?.title ?? '',
     category: block?.category ?? defaultCategory,
+    headerImage: block?.headerImage ?? '',
     body: block?.body ?? '',
     tagsText: block?.tags.join(', ') ?? ''
   }))
+  const [headerImageUrl, setHeaderImageUrl] = useState(block?.headerImage ?? '')
+  const [headerImageError, setHeaderImageError] = useState<string | null>(null)
+  const [headerImagePreviewFailed, setHeaderImagePreviewFailed] = useState(false)
   const [categories, setCategories] = useState<Category[]>([])
   const [busyAction, setBusyAction] = useState<BusyAction>(null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
@@ -214,6 +236,31 @@ function BlockEditor({
     setStyle((current) => ({ ...current, ...patch }))
   }
 
+  const applyHeaderImage = (url: string): void => {
+    setDraft((current) => ({ ...current, headerImage: url }))
+    setHeaderImageUrl(url)
+    setHeaderImageError(null)
+    setHeaderImagePreviewFailed(false)
+  }
+
+  const handleRemoveHeaderImage = (): void => {
+    setDraft((current) => ({ ...current, headerImage: '' }))
+    setHeaderImageUrl('')
+    setHeaderImageError(null)
+    setHeaderImagePreviewFailed(false)
+  }
+
+  const handleUseHeaderImageUrl = (): void => {
+    const url = parseHeaderImageUrl(headerImageUrl)
+
+    if (url === null) {
+      setHeaderImageError(HEADER_IMAGE_URL_ERROR)
+      return
+    }
+
+    applyHeaderImage(url)
+  }
+
   const toggleSpoiler = (target: EventTarget | null): void => {
     if (!(target instanceof Element)) return
 
@@ -247,7 +294,8 @@ function BlockEditor({
         category: draft.category,
         body: draft.body,
         tags: parseTags(draft.tagsText),
-        style: compactBlockStyle(style)
+        style: compactBlockStyle(style),
+        headerImage: draft.headerImage === '' ? undefined : draft.headerImage
       }
 
       if (block) {
@@ -283,7 +331,8 @@ function BlockEditor({
         category: draft.category,
         body: draft.body,
         tags: parseTags(draft.tagsText),
-        style: compactBlockStyle(style)
+        style: compactBlockStyle(style),
+        headerImage: draft.headerImage === '' ? undefined : draft.headerImage
       })
       onChanged()
       onClose()
@@ -436,6 +485,104 @@ function BlockEditor({
                 <option value={draft.category}>{draft.category}</option>
               )}
             </select>
+          </div>
+
+          <div className="block-editor__field">
+            <span id="block-editor-header-image-label" className="block-editor__label">
+              Header image
+            </span>
+            <div
+              className="block-editor__header-image-control"
+              role="group"
+              aria-labelledby="block-editor-header-image-label"
+            >
+              <div className="block-editor__header-image-preview">
+                {draft.headerImage !== '' && !headerImagePreviewFailed ? (
+                  <img
+                    className="block-editor__header-image-thumbnail"
+                    src={draft.headerImage}
+                    alt="Header image preview"
+                    referrerPolicy="no-referrer"
+                    onError={() => setHeaderImagePreviewFailed(true)}
+                  />
+                ) : (
+                  <span className="block-editor__header-image-placeholder">
+                    {draft.headerImage !== '' ? 'Preview unavailable' : 'No header image'}
+                  </span>
+                )}
+              </div>
+              <div className="block-editor__header-image-details">
+                <div className="block-editor__header-image-actions">
+                  <CatboxUploadPanel
+                    mode="header"
+                    disabled={busyAction !== null}
+                    onHeaderImage={applyHeaderImage}
+                  />
+                  {draft.headerImage !== '' && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={handleRemoveHeaderImage}
+                      disabled={busyAction !== null}
+                    >
+                      Remove
+                    </Button>
+                  )}
+                </div>
+                <div className="block-editor__header-image-url">
+                  <label
+                    htmlFor="block-editor-header-image-url"
+                    className="block-editor__header-image-url-label"
+                  >
+                    Or paste a direct image URL
+                  </label>
+                  <div className="block-editor__header-image-url-row">
+                    <input
+                      id="block-editor-header-image-url"
+                      className="block-editor__control"
+                      type="text"
+                      inputMode="url"
+                      value={headerImageUrl}
+                      onChange={(event) => {
+                        setHeaderImageUrl(event.target.value)
+                        setHeaderImageError(null)
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key !== 'Enter') return
+
+                        event.preventDefault()
+                        handleUseHeaderImageUrl()
+                      }}
+                      placeholder="https://example.com/header.png"
+                      spellCheck={false}
+                      autoComplete="off"
+                      aria-invalid={headerImageError !== null}
+                      aria-describedby={
+                        headerImageError !== null ? 'block-editor-header-image-error' : undefined
+                      }
+                      disabled={busyAction !== null}
+                    />
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={handleUseHeaderImageUrl}
+                      disabled={busyAction !== null}
+                    >
+                      Use URL
+                    </Button>
+                  </div>
+                </div>
+                {headerImageError && (
+                  <p
+                    id="block-editor-header-image-error"
+                    className="block-editor__error block-editor__header-image-error"
+                    role="alert"
+                  >
+                    {headerImageError}
+                  </p>
+                )}
+              </div>
+            </div>
           </div>
 
           <div className="block-editor__field">
