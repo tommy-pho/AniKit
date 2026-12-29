@@ -45,6 +45,7 @@
 }
 
 .block-card__header {
+  position: relative;
   display: block;
   flex: 0 0 auto;
   width: calc(100% + (var(--space-5) * 2));
@@ -62,6 +63,14 @@
   height: 100%;
   object-fit: cover;
   object-position: center;
+}
+
+.block-card__header::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(to bottom, var(--color-transparent) 40%, var(--surface-raised) 100%);
+  content: '';
 }
 
 .block-card--selected,
