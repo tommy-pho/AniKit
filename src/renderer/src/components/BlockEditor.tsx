@@ -2,7 +2,12 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { getInstalledFontCatalog } from '../fonts/fontCatalog'
 import { getBlockTextStyle } from '../fonts/textStyle'
 import { renderAniListMarkdown } from '../markdown/anilistMarkdown'
-import { formatMarkdown, type MarkdownFormatAction } from '../markdown/formatting'
+import {
+  escapeHtmlAttribute,
+  formatMarkdown,
+  getSelectedImageHtml,
+  type MarkdownFormatAction
+} from '../markdown/formatting'
 import { create, remove, update } from '../store/blockStore'
 import { list as listCategories } from '../store/categoryStore'
 import { resolve } from '../store/linkStore'
@@ -20,6 +25,7 @@ import Button from './Button'
 import CatboxUploadPanel from './CatboxUploadPanel'
 import EmojiPicker from './EmojiPicker'
 import FontControls from './FontControls'
+import ToolbarDialog, { type ToolbarDialogField } from './ToolbarDialog'
 import './HeaderFade.css'
 import './BlockEditor.css'
 
@@ -39,6 +45,10 @@ interface BlockDraft {
 }
 
 type BusyAction = 'save' | 'duplicate' | 'delete' | null
+type ToolbarDialogState =
+  | { kind: 'link'; selectedText: string; selectedImageHtml: string | null }
+  | { kind: 'image' }
+  | { kind: 'image-percent' }
 
 const FORMAT_BUTTONS: Array<{ action: MarkdownFormatAction; label: string }> = [
   { action: 'bold', label: 'Bold' },
@@ -58,6 +68,8 @@ const FORMAT_BUTTONS: Array<{ action: MarkdownFormatAction; label: string }> = [
 const COPY_ALL_FEEDBACK_MS = 1500
 const COPY_ALL_TOAST_MS = 4000
 const HEADER_IMAGE_URL_ERROR = 'Enter a valid http:// or https:// image URL.'
+const LINK_URL_ERROR = 'Enter a valid http:// or https:// link URL.'
+const TOOLBAR_IMAGE_URL_ERROR = 'Enter a valid http://, https://, or data:image/ image URL.'
 
 function parseTags(tagsText: string): string[] {
   return tagsText
@@ -66,7 +78,7 @@ function parseTags(tagsText: string): string[] {
     .filter(Boolean)
 }
 
-function parseHeaderImageUrl(value: string): string | null {
+function parseHttpUrl(value: string): string | null {
   const trimmed = value.trim()
 
   if (trimmed === '' || !/^https?:\/\//i.test(trimmed)) return null
@@ -74,12 +86,74 @@ function parseHeaderImageUrl(value: string): string | null {
   try {
     const url = new URL(trimmed)
 
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
+    if ((url.protocol !== 'http:' && url.protocol !== 'https:') || url.hostname === '') {
+      return null
+    }
 
     return trimmed
   } catch {
     return null
   }
+}
+
+function parseToolbarImageUrl(value: string): string | null {
+  const trimmed = value.trim()
+
+  if (trimmed === '') return null
+  if (/^data:image\//i.test(trimmed)) return trimmed
+
+  return parseHttpUrl(trimmed)
+}
+
+function getToolbarDialogTitle(dialog: ToolbarDialogState): string {
+  if (dialog.kind === 'link') return 'Add Link'
+  if (dialog.kind === 'image') return 'Add image'
+
+  return 'Image width'
+}
+
+function getToolbarDialogFields(dialog: ToolbarDialogState): ToolbarDialogField[] {
+  if (dialog.kind === 'link') {
+    return [
+      {
+        name: 'url',
+        label: 'Link URL',
+        initialValue: '',
+        placeholder: 'https://example.com',
+        inputMode: 'url',
+        required: true
+      },
+      {
+        name: 'text',
+        label: 'Link Text',
+        initialValue: dialog.selectedImageHtml === null ? dialog.selectedText : '',
+        placeholder: 'Optional',
+        inputMode: 'text'
+      }
+    ]
+  }
+
+  if (dialog.kind === 'image') {
+    return [
+      {
+        name: 'url',
+        label: 'Please input an image URL',
+        initialValue: '',
+        placeholder: 'https://example.com/image.png',
+        inputMode: 'url',
+        required: true
+      }
+    ]
+  }
+
+  return [
+    {
+      name: 'percent',
+      label: 'Width percentage (1-100)',
+      initialValue: '100',
+      inputMode: 'numeric'
+    }
+  ]
 }
 
 function BlockEditor({
@@ -114,6 +188,7 @@ function BlockEditor({
   const [copyAllCopied, setCopyAllCopied] = useState(false)
   const [copyAllToast, setCopyAllToast] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [toolbarDialog, setToolbarDialog] = useState<ToolbarDialogState | null>(null)
   const [showPreview, setShowPreview] = useState(true)
   const [style, setStyle] = useState<ResolvedBlockStyle>(() => resolveBlockStyle(block?.style))
   const [availableFonts, setAvailableFonts] = useState<string[]>([])
@@ -187,6 +262,7 @@ function BlockEditor({
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape' || event.defaultPrevented || busyAction !== null) return
+      if (toolbarDialog !== null) return
 
       const editor = editorRef.current
 
@@ -201,7 +277,7 @@ function BlockEditor({
     return () => {
       document.removeEventListener('keydown', handleKeyDown)
     }
-  }, [busyAction, onClose])
+  }, [busyAction, onClose, toolbarDialog])
 
   useEffect(() => {
     const textarea = bodyRef.current
@@ -224,16 +300,32 @@ function BlockEditor({
 
     if (!textarea) return
 
-    const imagePercent =
-      action === 'image-percent'
-        ? window.prompt('Image width percentage (1-100):', '100')
-        : undefined
+    if (action === 'link') {
+      const selectedText = textarea.value.slice(textarea.selectionStart, textarea.selectionEnd)
+
+      setToolbarDialog({
+        kind: 'link',
+        selectedText,
+        selectedImageHtml: getSelectedImageHtml(selectedText)
+      })
+      return
+    }
+
+    if (action === 'image') {
+      setToolbarDialog({ kind: 'image' })
+      return
+    }
+
+    if (action === 'image-percent') {
+      setToolbarDialog({ kind: 'image-percent' })
+      return
+    }
+
     const result = formatMarkdown(
       action,
       textarea.value,
       textarea.selectionStart,
-      textarea.selectionEnd,
-      { imagePercent }
+      textarea.selectionEnd
     )
 
     if (result.error) {
@@ -266,6 +358,59 @@ function BlockEditor({
     updateField('body', `${value.slice(0, start)}${text}${value.slice(end)}`)
   }
 
+  const handleToolbarDialogSubmit = (values: Record<string, string>): string | null => {
+    const textarea = bodyRef.current
+
+    if (toolbarDialog === null) return null
+    if (!textarea) return 'Could not insert into the block body.'
+
+    if (toolbarDialog.kind === 'link') {
+      const url = parseHttpUrl(values.url ?? '')
+
+      if (url === null) return LINK_URL_ERROR
+
+      const linkText = (values.text ?? '').trim()
+      const selectedText = toolbarDialog.selectedText.trim()
+      const markup =
+        linkText !== ''
+          ? `[${linkText}](${url})`
+          : toolbarDialog.selectedImageHtml !== null
+            ? `<a href="${escapeHtmlAttribute(url)}">${toolbarDialog.selectedImageHtml}</a>`
+            : `[${selectedText || 'text'}](${url})`
+
+      insertAtSelection(markup)
+      return null
+    }
+
+    if (toolbarDialog.kind === 'image') {
+      const url = parseToolbarImageUrl(values.url ?? '')
+
+      if (url === null) return TOOLBAR_IMAGE_URL_ERROR
+
+      insertAtSelection(`img%(${url})`)
+      return null
+    }
+
+    const result = formatMarkdown(
+      'image-percent',
+      textarea.value,
+      textarea.selectionStart,
+      textarea.selectionEnd,
+      { imagePercent: values.percent ?? '' }
+    )
+
+    if (result.error) return result.error
+    if (!result.edit) return 'Could not insert the image.'
+
+    setError(null)
+    pendingSelectionRef.current = {
+      selectionStart: result.edit.selectionStart,
+      selectionEnd: result.edit.selectionEnd
+    }
+    updateField('body', result.edit.value)
+    return null
+  }
+
   const handleInsertEmoji = (emoji: string): void => insertAtSelection(emoji)
 
   const handleStyleChange = (patch: Partial<ResolvedBlockStyle>): void => {
@@ -287,7 +432,7 @@ function BlockEditor({
   }
 
   const handleUseHeaderImageUrl = (): void => {
-    const url = parseHeaderImageUrl(headerImageUrl)
+    const url = parseHttpUrl(headerImageUrl)
 
     if (url === null) {
       setHeaderImageError(HEADER_IMAGE_URL_ERROR)
@@ -1010,6 +1155,15 @@ function BlockEditor({
           </div>
         )}
       </section>
+      {toolbarDialog !== null && (
+        <ToolbarDialog
+          key={toolbarDialog.kind}
+          title={getToolbarDialogTitle(toolbarDialog)}
+          fields={getToolbarDialogFields(toolbarDialog)}
+          onSubmit={handleToolbarDialogSubmit}
+          onClose={() => setToolbarDialog(null)}
+        />
+      )}
     </div>
   )
 }

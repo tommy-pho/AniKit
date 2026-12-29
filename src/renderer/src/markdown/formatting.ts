@@ -19,7 +19,7 @@ export interface MarkdownFormatEdit {
 }
 
 export interface MarkdownFormatOptions {
-  /** Raw window.prompt() result for the "Image %" action. null means canceled. */
+  /** Raw percentage input for the "Image %" action. null means canceled. */
   imagePercent?: string | null
 }
 
@@ -47,7 +47,7 @@ const HTML_ATTRIBUTE_ESCAPES: Record<string, string> = {
   "'": '&#39;'
 }
 
-function escapeHtmlAttribute(value: string): string {
+export function escapeHtmlAttribute(value: string): string {
   return value.replace(/[&<>"']/g, (character) => HTML_ATTRIBUTE_ESCAPES[character] ?? character)
 }
 
@@ -78,7 +78,7 @@ function readParenthesizedContent(
   return null
 }
 
-function getSelectedImageHtml(selected: string): string | null {
+export function getSelectedImageHtml(selected: string): string | null {
   const trimmed = selected.trim()
 
   if (trimmed === '') return null
