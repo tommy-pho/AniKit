@@ -7,6 +7,7 @@ interface AniListToken extends Tokens.Generic {
   tokens?: Token[]
   url?: string
   percent?: number
+  literal?: boolean
 }
 
 let activeSpoilerCollector: string[] | null = null
@@ -228,31 +229,49 @@ const centerBlockExtension: TokenizerAndRendererExtension = {
     return match.index + (match[0][0] === '\n' ? 1 : 0)
   },
   tokenizer(source) {
-    const blockMatch = /^ {0,3}~~~[ \t]*\r?\n([\s\S]*?)\r?\n {0,3}~~~[ \t]*(?=\r?\n|$)/.exec(source)
-    const lineMatch = /^ {0,3}~~~[ \t]*(.+?)[ \t]*~~~[ \t]*(?=\r?\n|$)/.exec(source)
-    const match = blockMatch ?? lineMatch
+    const opener = /^ {0,3}~~~[ \t]*/.exec(source)
 
-    if (!match) return undefined
+    if (!opener) return undefined
 
-    const text = match[1].trim()
+    const contentStart = opener[0].length
+    const closingPattern = /(?<!~)~~~[ \t]*(?=\r?\n|$)/g
+    closingPattern.lastIndex = contentStart
+    const closing = closingPattern.exec(source)
+
+    if (!closing) {
+      const lineEnd = source.indexOf('\n')
+      const literalEnd = lineEnd === -1 ? source.length : lineEnd
+
+      return {
+        type: 'anilistCenterBlock',
+        raw: lineEnd === -1 ? source : source.slice(0, lineEnd + 1),
+        text: source.slice(0, literalEnd).replace(/\r$/, ''),
+        tokens: [],
+        literal: true
+      }
+    }
+
+    const text = source.slice(contentStart, closing.index).trim()
 
     if (text === '') return undefined
 
     const token: AniListToken = {
       type: 'anilistCenterBlock',
-      raw: match[0],
+      raw: source.slice(0, closing.index + closing[0].length),
       text,
       tokens: []
     }
 
-    this.lexer.inlineTokens(token.text ?? '', token.tokens)
+    this.lexer.blockTokens(token.text ?? '', token.tokens)
 
     return token
   },
   renderer(token) {
     const data = token as AniListToken
 
-    return `<div class="anikit-center">${this.parser.parseInline(data.tokens ?? [])}</div>`
+    if (data.literal) return `<p>${escapeHtml(data.text ?? '')}</p>`
+
+    return `<div class="anikit-center anikit-center--block">${this.parser.parse(data.tokens ?? [])}</div>`
   }
 }
 

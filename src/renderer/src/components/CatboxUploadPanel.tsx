@@ -4,6 +4,7 @@ import {
   CATBOX_MAX_FILE_BYTES,
   type CatboxFileInfo
 } from '../types/catbox'
+import { computePopoverLayout, type PopoverLayout } from '../utils/popoverLayout'
 import Button from './Button'
 import './CatboxUploadPanel.css'
 
@@ -15,21 +16,20 @@ type CatboxUploadPanelProps =
   | (CatboxUploadPanelBaseProps & { mode?: 'body'; onInsert: (markup: string) => void })
   | (CatboxUploadPanelBaseProps & { mode: 'header'; onHeaderImage: (url: string) => void })
 
-interface PanelLayout {
-  horizontalAlign: 'left' | 'right'
-  verticalAlign: 'above' | 'below'
-  maxHeight: number
-}
-
 const MAX_POPOVER_HEIGHT = 448
+const MAX_POPOVER_WIDTH = 384
 const POPOVER_EDGE_GAP = 12
 const POPOVER_TRIGGER_GAP = 8
 const IMAGE_ONLY_MESSAGE = 'Only image files are supported.'
 const TOO_LARGE_MESSAGE = 'The selected file is too large. Catbox accepts files up to 200 MB.'
 const UNREADABLE_MESSAGE = 'The selected file could not be read.'
-const DEFAULT_PANEL_LAYOUT: PanelLayout = {
+const DEFAULT_PANEL_LAYOUT: PopoverLayout = {
   horizontalAlign: 'right',
   verticalAlign: 'below',
+  left: 0,
+  top: 0,
+  bottom: null,
+  width: MAX_POPOVER_WIDTH,
   maxHeight: MAX_POPOVER_HEIGHT
 }
 
@@ -85,7 +85,7 @@ function CatboxUploadPanel(props: CatboxUploadPanelProps): React.JSX.Element {
   const [url, setUrl] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
-  const [layout, setLayout] = useState<PanelLayout>(DEFAULT_PANEL_LAYOUT)
+  const [layout, setLayout] = useState<PopoverLayout>(DEFAULT_PANEL_LAYOUT)
   const rootRef = useRef<HTMLDivElement>(null)
   const popoverRef = useRef<HTMLDivElement>(null)
   const errorRef = useRef<HTMLParagraphElement>(null)
@@ -163,33 +163,18 @@ function CatboxUploadPanel(props: CatboxUploadPanelProps): React.JSX.Element {
     const updateAlignment = (): void => {
       const triggerRect = root.getBoundingClientRect()
       const editorRect = editor.getBoundingClientRect()
-      const popoverWidth = popover.getBoundingClientRect().width
-      const leftBoundary = Math.max(editorRect.left, 0) + POPOVER_EDGE_GAP
-      const rightBoundary = Math.min(editorRect.right, window.innerWidth) - POPOVER_EDGE_GAP
-      const topBoundary = Math.max(editorRect.top, 0) + POPOVER_EDGE_GAP
-      const bottomBoundary = Math.min(editorRect.bottom, window.innerHeight) - POPOVER_EDGE_GAP
-      const fitsOnLeft = triggerRect.left + popoverWidth <= rightBoundary
-      const fitsOnRight = triggerRect.right - popoverWidth >= leftBoundary
-      const triggerCenter = triggerRect.left + triggerRect.width / 2
-      const editorCenter = editorRect.left + editorRect.width / 2
-      const spaceBelow = bottomBoundary - triggerRect.bottom - POPOVER_TRIGGER_GAP
-      const spaceAbove = triggerRect.top - topBoundary - POPOVER_TRIGGER_GAP
-      const verticalAlign = spaceBelow >= spaceAbove ? 'below' : 'above'
-      const availableSpace = verticalAlign === 'below' ? spaceBelow : spaceAbove
-      const maxHeight = Math.max(120, Math.min(MAX_POPOVER_HEIGHT, Math.floor(availableSpace)))
-      let horizontalAlign: 'left' | 'right'
-
-      if (fitsOnLeft && fitsOnRight) {
-        horizontalAlign = triggerCenter > editorCenter ? 'right' : 'left'
-      } else if (fitsOnRight) {
-        horizontalAlign = 'right'
-      } else {
-        horizontalAlign = 'left'
-      }
-
-      setLayout({ horizontalAlign, verticalAlign, maxHeight })
-
-      if (editor.scrollLeft !== 0) editor.scrollLeft = 0
+      setLayout(
+        computePopoverLayout({
+          trigger: triggerRect,
+          editor: editorRect,
+          viewportWidth: window.innerWidth,
+          viewportHeight: window.innerHeight,
+          maxWidth: MAX_POPOVER_WIDTH,
+          maxHeight: MAX_POPOVER_HEIGHT,
+          edgeGap: POPOVER_EDGE_GAP,
+          triggerGap: POPOVER_TRIGGER_GAP
+        })
+      )
     }
 
     updateAlignment()
@@ -394,7 +379,13 @@ function CatboxUploadPanel(props: CatboxUploadPanelProps): React.JSX.Element {
           className="catbox-upload__popover"
           data-align={layout.horizontalAlign}
           data-vertical={layout.verticalAlign}
-          style={{ maxHeight: `${layout.maxHeight}px` }}
+          style={{
+            left: `${layout.left}px`,
+            top: layout.top === null ? 'auto' : `${layout.top}px`,
+            bottom: layout.bottom === null ? 'auto' : `${layout.bottom}px`,
+            width: `${layout.width}px`,
+            maxHeight: `${layout.maxHeight}px`
+          }}
           role="dialog"
           aria-label="Upload to Catbox"
         >

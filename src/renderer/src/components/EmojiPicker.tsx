@@ -6,6 +6,7 @@ import {
   type EmojiEntry
 } from '../emoji/emojiData'
 import { loadRecentEmojis, rememberRecentEmoji } from '../emoji/recentEmojis'
+import { computePopoverLayout, type PopoverLayout } from '../utils/popoverLayout'
 import Button from './Button'
 import './EmojiPicker.css'
 
@@ -24,13 +25,17 @@ interface EmojiGridProps {
 const EMOJI_BY_CHARACTER = new Map(EMOJI_ENTRIES.map((entry) => [entry.emoji, entry]))
 const DEFAULT_CATEGORY = EMOJI_CATEGORIES[0]
 const MAX_POPOVER_HEIGHT = 416
+const MAX_POPOVER_WIDTH = 352
 const POPOVER_EDGE_GAP = 12
 const POPOVER_TRIGGER_GAP = 8
-
-interface PickerLayout {
-  horizontalAlign: 'left' | 'right'
-  verticalAlign: 'above' | 'below'
-  maxHeight: number
+const DEFAULT_LAYOUT: PopoverLayout = {
+  horizontalAlign: 'right',
+  verticalAlign: 'below',
+  left: 0,
+  top: 0,
+  bottom: null,
+  width: MAX_POPOVER_WIDTH,
+  maxHeight: MAX_POPOVER_HEIGHT
 }
 
 function EmojiGrid({ entries, label, section, onSelect }: EmojiGridProps): React.JSX.Element {
@@ -63,11 +68,7 @@ function EmojiPicker({ disabled = false, onInsert }: EmojiPickerProps): React.JS
   const [query, setQuery] = useState('')
   const [activeCategory, setActiveCategory] = useState<EmojiCategory>(DEFAULT_CATEGORY)
   const [recentEmojis, setRecentEmojis] = useState<string[]>(() => loadRecentEmojis())
-  const [layout, setLayout] = useState<PickerLayout>({
-    horizontalAlign: 'right',
-    verticalAlign: 'below',
-    maxHeight: MAX_POPOVER_HEIGHT
-  })
+  const [layout, setLayout] = useState<PopoverLayout>(DEFAULT_LAYOUT)
   const rootRef = useRef<HTMLDivElement>(null)
   const popoverRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
@@ -120,33 +121,18 @@ function EmojiPicker({ disabled = false, onInsert }: EmojiPickerProps): React.JS
     const updateAlignment = (): void => {
       const triggerRect = root.getBoundingClientRect()
       const editorRect = editor.getBoundingClientRect()
-      const popoverWidth = popover.getBoundingClientRect().width
-      const leftBoundary = Math.max(editorRect.left, 0) + POPOVER_EDGE_GAP
-      const rightBoundary = Math.min(editorRect.right, window.innerWidth) - POPOVER_EDGE_GAP
-      const topBoundary = Math.max(editorRect.top, 0) + POPOVER_EDGE_GAP
-      const bottomBoundary = Math.min(editorRect.bottom, window.innerHeight) - POPOVER_EDGE_GAP
-      const fitsOnLeft = triggerRect.left + popoverWidth <= rightBoundary
-      const fitsOnRight = triggerRect.right - popoverWidth >= leftBoundary
-      const triggerCenter = triggerRect.left + triggerRect.width / 2
-      const editorCenter = editorRect.left + editorRect.width / 2
-      const spaceBelow = bottomBoundary - triggerRect.bottom - POPOVER_TRIGGER_GAP
-      const spaceAbove = triggerRect.top - topBoundary - POPOVER_TRIGGER_GAP
-      const verticalAlign = spaceBelow >= spaceAbove ? 'below' : 'above'
-      const availableSpace = verticalAlign === 'below' ? spaceBelow : spaceAbove
-      const maxHeight = Math.max(120, Math.min(MAX_POPOVER_HEIGHT, Math.floor(availableSpace)))
-      let horizontalAlign: 'left' | 'right'
-
-      if (fitsOnLeft && fitsOnRight) {
-        horizontalAlign = triggerCenter > editorCenter ? 'right' : 'left'
-      } else if (fitsOnRight) {
-        horizontalAlign = 'right'
-      } else {
-        horizontalAlign = 'left'
-      }
-
-      setLayout({ horizontalAlign, verticalAlign, maxHeight })
-
-      if (editor.scrollLeft !== 0) editor.scrollLeft = 0
+      setLayout(
+        computePopoverLayout({
+          trigger: triggerRect,
+          editor: editorRect,
+          viewportWidth: window.innerWidth,
+          viewportHeight: window.innerHeight,
+          maxWidth: MAX_POPOVER_WIDTH,
+          maxHeight: MAX_POPOVER_HEIGHT,
+          edgeGap: POPOVER_EDGE_GAP,
+          triggerGap: POPOVER_TRIGGER_GAP
+        })
+      )
     }
 
     updateAlignment()
@@ -251,7 +237,13 @@ function EmojiPicker({ disabled = false, onInsert }: EmojiPickerProps): React.JS
           className="emoji-picker__popover"
           data-align={layout.horizontalAlign}
           data-vertical={layout.verticalAlign}
-          style={{ maxHeight: `${layout.maxHeight}px` }}
+          style={{
+            left: `${layout.left}px`,
+            top: layout.top === null ? 'auto' : `${layout.top}px`,
+            bottom: layout.bottom === null ? 'auto' : `${layout.bottom}px`,
+            width: `${layout.width}px`,
+            maxHeight: `${layout.maxHeight}px`
+          }}
           role="dialog"
           aria-label="Emoji picker"
         >
