@@ -1,4 +1,5 @@
 import type { Link } from '../types/link'
+import { resolveLinkPlaceholders } from '../utils/linkMarkup'
 
 async function readLinks(): Promise<Link[]> {
   return window.api.readLinks()
@@ -26,6 +27,11 @@ function requireLinkName(name: string): string {
   return normalized
 }
 
+function normalizeDisplayText(value: string | undefined): string | undefined {
+  const trimmed = value?.trim()
+  return trimmed ? trimmed : undefined
+}
+
 export async function list(): Promise<Link[]> {
   return readLinks()
 }
@@ -35,7 +41,11 @@ export async function get(name: string): Promise<Link | undefined> {
   return (await readLinks()).find((link) => link.name === normalized)
 }
 
-export async function create(input: { name: string; url: string }): Promise<Link> {
+export async function create(input: {
+  name: string
+  url: string
+  displayText?: string
+}): Promise<Link> {
   const links = await readLinks()
   const name = requireLinkName(input.name)
 
@@ -44,6 +54,7 @@ export async function create(input: { name: string; url: string }): Promise<Link
   }
 
   const timestamp = new Date().toISOString()
+  const displayText = normalizeDisplayText(input.displayText)
   const link: Link = {
     id: crypto.randomUUID(),
     name,
@@ -51,6 +62,8 @@ export async function create(input: { name: string; url: string }): Promise<Link
     createdAt: timestamp,
     updatedAt: timestamp
   }
+
+  if (displayText !== undefined) link.displayText = displayText
 
   links.push(link)
   await writeLinks(links)
@@ -60,7 +73,7 @@ export async function create(input: { name: string; url: string }): Promise<Link
 
 export async function update(
   name: string,
-  patch: { name?: string; url?: string }
+  patch: { name?: string; url?: string; displayText?: string }
 ): Promise<Link | undefined> {
   const links = await readLinks()
   const lookup = normalizeLinkName(name)
@@ -85,6 +98,16 @@ export async function update(
     updatedAt: new Date().toISOString()
   }
 
+  if ('displayText' in patch) {
+    const displayText = normalizeDisplayText(patch.displayText)
+
+    if (displayText === undefined) {
+      delete updated.displayText
+    } else {
+      updated.displayText = displayText
+    }
+  }
+
   links[index] = updated
   await writeLinks(links)
 
@@ -104,9 +127,5 @@ export async function remove(name: string): Promise<boolean> {
 
 export async function resolve(body: string): Promise<string> {
   const links = await readLinks()
-  const urlsByName = new Map(links.map((link) => [link.name, link.url]))
-
-  return body.replace(/\{\{link:([^}]+)\}\}/g, (match, name: string) => {
-    return urlsByName.get(name) ?? match
-  })
+  return resolveLinkPlaceholders(body, links)
 }

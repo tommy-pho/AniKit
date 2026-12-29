@@ -60,6 +60,7 @@ export function isLink(value: unknown): value is Link {
     typeof value.id === 'string' &&
     typeof value.name === 'string' &&
     typeof value.url === 'string' &&
+    (value.displayText === undefined || typeof value.displayText === 'string') &&
     typeof value.createdAt === 'string' &&
     typeof value.updatedAt === 'string'
   )

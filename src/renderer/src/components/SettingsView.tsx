@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import * as blockStore from '../store/blockStore'
 import * as linkStore from '../store/linkStore'
 import type { Link } from '../types/link'
+import { getLinkUsage, type LinkUsageKind } from '../utils/linkMarkup'
 import Button from './Button'
 import './SettingsView.css'
 
@@ -12,12 +13,21 @@ interface Notice {
 
 type BusyAction = 'add' | 'edit' | 'delete' | null
 
-function formatBlockCount(count: number): string {
-  return `${count} ${count === 1 ? 'block' : 'blocks'}`
+interface LinkUsageSummary {
+  blocks: number
+  placeholderBlocks: number
+  kinds: LinkUsageKind[]
 }
 
-function formatBlockVerb(count: number): string {
-  return count === 1 ? 'uses' : 'use'
+const LINK_USAGE_ORDER: LinkUsageKind[] = ['image-link', 'text-link', 'bare-placeholder']
+const LINK_USAGE_LABELS: Record<LinkUsageKind, string> = {
+  'image-link': 'Image link',
+  'text-link': 'Text link',
+  'bare-placeholder': 'Bare placeholder'
+}
+
+function formatBlockCount(count: number): string {
+  return `${count} ${count === 1 ? 'block' : 'blocks'}`
 }
 
 function getErrorMessage(error: unknown, fallback: string): string {
@@ -39,43 +49,57 @@ function isValidHttpUrl(value: string): boolean {
   }
 }
 
-function getDeleteConfirmation(link: Link, usedBy: number): string {
+function getDeleteConfirmation(link: Link, usage: LinkUsageSummary): string {
   const placeholder = `{{link:${link.name}}}`
 
-  if (usedBy === 0) {
-    return `Delete link "${link.name}"? 0 blocks use ${placeholder}. No placeholders will be affected.`
+  if (usage.blocks === 0) {
+    return `Delete link "${link.name}"? 0 blocks reference this link. No placeholders will be affected.`
   }
 
-  const subject = usedBy === 1 ? 'That block' : 'Those blocks'
+  const referenceSubject =
+    usage.blocks === 1 ? '1 block references' : `${usage.blocks} blocks reference`
 
-  return `Delete link "${link.name}"? ${formatBlockCount(usedBy)} ${formatBlockVerb(
-    usedBy
-  )} ${placeholder}. ${subject} will keep the ${placeholder} placeholder and it will no longer resolve.`
+  if (usage.placeholderBlocks === 0) {
+    return `Delete link "${link.name}"? ${referenceSubject} this link. No ${placeholder} placeholders will be affected; literal links in block bodies stay unchanged.`
+  }
+
+  const placeholderSubject =
+    usage.placeholderBlocks === 1 ? '1 block uses' : `${usage.placeholderBlocks} blocks use`
+  const placeholderNoun = usage.placeholderBlocks === 1 ? 'placeholder that' : 'placeholders that'
+
+  return `Delete link "${link.name}"? ${referenceSubject} this link. ${placeholderSubject} ${placeholder} ${placeholderNoun} will no longer resolve; literal links stay unchanged.`
 }
 
-function getDeletedNotice(linkName: string, usedBy: number): string {
-  if (usedBy === 0) return `Deleted link "${linkName}".`
+function getDeletedNotice(linkName: string, placeholderBlocks: number): string {
+  if (placeholderBlocks === 0) return `Deleted link "${linkName}".`
 
-  return usedBy === 1
+  return placeholderBlocks === 1
     ? `Deleted link "${linkName}". 1 block keeps an unresolved placeholder.`
-    : `Deleted link "${linkName}". ${usedBy} blocks keep unresolved placeholders.`
-}
-
-function countBlocksUsingLink(blocks: Array<{ body: string }>, linkName: string): number {
-  const placeholder = `{{link:${linkName}}}`
-
-  return blocks.filter((block) => block.body.includes(placeholder)).length
+    : `Deleted link "${linkName}". ${placeholderBlocks} blocks keep unresolved placeholders.`
 }
 
 async function loadRegistry(): Promise<{
   links: Link[]
-  usage: Record<string, number>
+  usage: Record<string, LinkUsageSummary>
 }> {
   const [links, blocks] = await Promise.all([linkStore.list(), blockStore.list()])
-  const usage: Record<string, number> = {}
+  const usage: Record<string, LinkUsageSummary> = {}
 
   for (const link of links) {
-    usage[link.name] = countBlocksUsingLink(blocks, link.name)
+    const summary: LinkUsageSummary = { blocks: 0, placeholderBlocks: 0, kinds: [] }
+    const kinds = new Set<LinkUsageKind>()
+
+    for (const block of blocks) {
+      const blockUsage = getLinkUsage(block.body, link)
+
+      if (blockUsage.usesLink) summary.blocks += 1
+      if (blockUsage.usesPlaceholder) summary.placeholderBlocks += 1
+
+      for (const kind of blockUsage.kinds) kinds.add(kind)
+    }
+
+    summary.kinds = LINK_USAGE_ORDER.filter((kind) => kinds.has(kind))
+    usage[link.name] = summary
   }
 
   return { links, usage }
@@ -83,15 +107,17 @@ async function loadRegistry(): Promise<{
 
 function SettingsView(): React.JSX.Element {
   const [links, setLinks] = useState<Link[] | null>(null)
-  const [usage, setUsage] = useState<Record<string, number>>({})
+  const [usage, setUsage] = useState<Record<string, LinkUsageSummary>>({})
   const [notice, setNotice] = useState<Notice | null>(null)
   const [busyAction, setBusyAction] = useState<BusyAction>(null)
   const [adding, setAdding] = useState(false)
   const [addName, setAddName] = useState('')
   const [addUrl, setAddUrl] = useState('')
+  const [addDisplayText, setAddDisplayText] = useState('')
   const [editingName, setEditingName] = useState<string | null>(null)
   const [editName, setEditName] = useState('')
   const [editUrl, setEditUrl] = useState('')
+  const [editDisplayText, setEditDisplayText] = useState('')
   const [confirmingDeleteName, setConfirmingDeleteName] = useState<string | null>(null)
 
   useEffect(() => {
@@ -139,6 +165,7 @@ function SettingsView(): React.JSX.Element {
     if (!adding) {
       setAddName('')
       setAddUrl('')
+      setAddDisplayText('')
       setAdding(true)
     }
   }
@@ -149,6 +176,7 @@ function SettingsView(): React.JSX.Element {
     setAdding(false)
     setAddName('')
     setAddUrl('')
+    setAddDisplayText('')
     setNotice(null)
   }
 
@@ -172,12 +200,17 @@ function SettingsView(): React.JSX.Element {
     setBusyAction('add')
 
     try {
-      const created = await linkStore.create({ name: addName, url })
+      const created = await linkStore.create({
+        name: addName,
+        url,
+        displayText: addDisplayText.trim() || undefined
+      })
 
       await refreshFromStore()
       setAdding(false)
       setAddName('')
       setAddUrl('')
+      setAddDisplayText('')
       setNotice({ kind: 'success', text: `Added link with slug "${created.name}".` })
     } catch (error) {
       console.error('[settings] Could not add link.', error)
@@ -196,6 +229,7 @@ function SettingsView(): React.JSX.Element {
     setEditingName(link.name)
     setEditName(link.name)
     setEditUrl(link.url)
+    setEditDisplayText(link.displayText ?? '')
   }
 
   const cancelEdit = (): void => {
@@ -204,6 +238,7 @@ function SettingsView(): React.JSX.Element {
     setEditingName(null)
     setEditName('')
     setEditUrl('')
+    setEditDisplayText('')
     setNotice(null)
   }
 
@@ -227,7 +262,11 @@ function SettingsView(): React.JSX.Element {
     setBusyAction('edit')
 
     try {
-      const updated = await linkStore.update(link.name, { name: editName, url })
+      const updated = await linkStore.update(link.name, {
+        name: editName,
+        url,
+        displayText: editDisplayText.trim() || undefined
+      })
 
       if (!updated) {
         setNotice({
@@ -241,6 +280,7 @@ function SettingsView(): React.JSX.Element {
       setEditingName(null)
       setEditName('')
       setEditUrl('')
+      setEditDisplayText('')
       setNotice({ kind: 'success', text: `Updated link with slug "${updated.name}".` })
     } catch (error) {
       console.error('[settings] Could not update link.', error)
@@ -268,7 +308,7 @@ function SettingsView(): React.JSX.Element {
   const handleDelete = async (link: Link): Promise<void> => {
     if (busyAction !== null) return
 
-    const usedBy = usage[link.name] ?? 0
+    const placeholderBlocks = usage[link.name]?.placeholderBlocks ?? 0
 
     setNotice(null)
     setBusyAction('delete')
@@ -286,7 +326,7 @@ function SettingsView(): React.JSX.Element {
 
       setConfirmingDeleteName(null)
       await refreshFromStore()
-      setNotice({ kind: 'success', text: getDeletedNotice(link.name, usedBy) })
+      setNotice({ kind: 'success', text: getDeletedNotice(link.name, placeholderBlocks) })
     } catch (error) {
       console.error('[settings] Could not delete link.', error)
       setNotice({ kind: 'error', text: getErrorMessage(error, 'Could not delete link.') })
@@ -304,7 +344,7 @@ function SettingsView(): React.JSX.Element {
           Settings
         </h2>
         <p className="settings-view__subtitle">
-          Manage the link registry used by your blocks&apos; link placeholders.
+          Manage the link registry used by your blocks&apos; links and placeholders.
         </p>
       </header>
 
@@ -324,8 +364,10 @@ function SettingsView(): React.JSX.Element {
               Links
             </h3>
             <p className="settings-view__panel-description">
-              Reference a link by writing <code>{'{{link:name}}'}</code> in a block body. Links are
-              resolved when you copy a block from the editor.
+              Reference a link with <code>{'{{link:name}}'}</code>, or with a Markdown link or HTML
+              image anchor using its URL. Standalone placeholders resolve to{' '}
+              <code>[display](url)</code> when display text is set, otherwise to the bare URL. Links
+              resolve when you copy a block or Compose post.
             </p>
           </div>
           <Button
@@ -387,7 +429,28 @@ function SettingsView(): React.JSX.Element {
                   disabled={busyAction === 'add'}
                 />
               </div>
+
+              <div className="settings-view__field settings-view__field--wide">
+                <label htmlFor="link-add-display-text" className="settings-view__field-label">
+                  Display text (optional)
+                </label>
+                <input
+                  id="link-add-display-text"
+                  className="settings-view__input"
+                  type="text"
+                  value={addDisplayText}
+                  onChange={(event) => setAddDisplayText(event.target.value)}
+                  placeholder="e.g. test"
+                  disabled={busyAction === 'add'}
+                />
+              </div>
             </div>
+
+            <p className="settings-view__hint">
+              Used when a standalone <code>{'{{link:name}}'}</code> resolves to Markdown. Leave it
+              empty to resolve to the bare URL. Image links use the image source and width from the
+              block body.
+            </p>
 
             <div className="settings-view__form-actions">
               <Button variant="ghost" onClick={handleCancelAdd} disabled={rowBusy}>
@@ -412,14 +475,17 @@ function SettingsView(): React.JSX.Element {
         ) : links.length === 0 ? (
           <div className="settings-view__empty">
             <p className="settings-view__empty-title">No links yet</p>
-            <p className="settings-view__empty-text">
-              Use Add link to create your first link placeholder.
-            </p>
+            <p className="settings-view__empty-text">Use Add link to register your first link.</p>
           </div>
         ) : (
           <ul className="settings-view__link-list">
             {links.map((link) => {
-              const usedBy = usage[link.name] ?? 0
+              const linkUsage = usage[link.name] ?? {
+                blocks: 0,
+                placeholderBlocks: 0,
+                kinds: []
+              }
+              const usedBy = linkUsage.blocks
               const isEditing = editingName === link.name
               const isConfirmingDelete = confirmingDeleteName === link.name
 
@@ -476,11 +542,35 @@ function SettingsView(): React.JSX.Element {
                             disabled={busyAction === 'edit'}
                           />
                         </div>
+
+                        <div className="settings-view__field settings-view__field--wide">
+                          <label
+                            htmlFor={`link-edit-display-text-${link.id}`}
+                            className="settings-view__field-label"
+                          >
+                            Display text (optional)
+                          </label>
+                          <input
+                            id={`link-edit-display-text-${link.id}`}
+                            className="settings-view__input"
+                            type="text"
+                            aria-label={`Edit display text for ${link.name}`}
+                            value={editDisplayText}
+                            onChange={(event) => setEditDisplayText(event.target.value)}
+                            placeholder="e.g. test"
+                            disabled={busyAction === 'edit'}
+                          />
+                        </div>
                       </div>
 
                       <p className="settings-view__hint">
                         Renaming changes the slug. Existing placeholders that use the old name stay
                         in block bodies and stop resolving.
+                      </p>
+                      <p className="settings-view__hint">
+                        Display text is used by standalone placeholders; leave it empty to resolve
+                        to the bare URL. Image links use the block body&apos;s image source and
+                        width.
                       </p>
 
                       <div className="settings-view__form-actions">
@@ -506,8 +596,27 @@ function SettingsView(): React.JSX.Element {
                             <span className="settings-view__link-usage">
                               used by {formatBlockCount(usedBy)}
                             </span>
+                            {linkUsage.kinds.map((kind) => (
+                              <span
+                                key={kind}
+                                className={`settings-view__link-kind settings-view__link-kind--${kind}`}
+                                data-link-kind={kind}
+                              >
+                                {LINK_USAGE_LABELS[kind]}
+                              </span>
+                            ))}
                           </div>
                           <p className="settings-view__link-url">{link.url}</p>
+                          <p className="settings-view__link-display">
+                            <span className="settings-view__link-display-label">Display text:</span>{' '}
+                            {link.displayText ? (
+                              <code className="settings-view__link-display-value">
+                                {link.displayText}
+                              </code>
+                            ) : (
+                              <span className="settings-view__link-display-none">none</span>
+                            )}
+                          </p>
                         </div>
 
                         {!isConfirmingDelete && (
@@ -541,7 +650,7 @@ function SettingsView(): React.JSX.Element {
                           aria-label={`Confirm delete ${link.name}`}
                         >
                           <p className="settings-view__confirm-text">
-                            {getDeleteConfirmation(link, usedBy)}
+                            {getDeleteConfirmation(link, linkUsage)}
                           </p>
                           <div className="settings-view__confirm-actions">
                             <Button

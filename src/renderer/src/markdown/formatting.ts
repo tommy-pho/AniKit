@@ -39,6 +39,70 @@ const WRAPPED_FORMATS: Partial<
 }
 
 const IMAGE_PERCENT_ERROR = 'Image percentage must be a whole number between 1 and 100.'
+const HTML_ATTRIBUTE_ESCAPES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;'
+}
+
+function escapeHtmlAttribute(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => HTML_ATTRIBUTE_ESCAPES[character] ?? character)
+}
+
+function readParenthesizedContent(
+  value: string,
+  openIndex: number
+): { url: string; end: number } | null {
+  if (value[openIndex] !== '(') return null
+
+  let depth = 0
+
+  for (let index = openIndex; index < value.length; index += 1) {
+    const character = value[index]
+
+    if (character === '\n' || character === '\r') return null
+
+    if (character === '(') {
+      depth += 1
+    } else if (character === ')') {
+      depth -= 1
+
+      if (depth === 0) {
+        return { url: value.slice(openIndex + 1, index), end: index + 1 }
+      }
+    }
+  }
+
+  return null
+}
+
+function getSelectedImageHtml(selected: string): string | null {
+  const trimmed = selected.trim()
+
+  if (trimmed === '') return null
+
+  if (/^<img\b[^>]*\/?>$/i.test(trimmed)) return trimmed
+
+  const match = /^img(\d{1,3})?%\(/i.exec(trimmed)
+
+  if (!match) return null
+
+  const parsed = readParenthesizedContent(trimmed, match[0].length - 1)
+
+  if (!parsed || trimmed.slice(parsed.end).trim() !== '') return null
+
+  const url = parsed.url.trim()
+
+  if (url === '') return null
+
+  const percent = match[1] === undefined ? 100 : Number(match[1])
+
+  if (!Number.isInteger(percent) || percent < 1 || percent > 100) return null
+
+  return `<img src="${escapeHtmlAttribute(url)}" width="${percent}%">`
+}
 
 function clampSelection(
   value: string,
@@ -153,10 +217,19 @@ export function formatMarkdown(
       return { edit: prefixLines(value, start, end, '# ') }
     case 'quote':
       return { edit: prefixLines(value, start, end, '> ') }
-    case 'link':
+    case 'link': {
+      const imageHtml = getSelectedImageHtml(selected)
+
+      if (imageHtml !== null) {
+        return {
+          edit: insertWrappedUrl(value, start, end, '<a href="', `">${imageHtml}</a>`, 'url')
+        }
+      }
+
       return {
         edit: insertWrappedUrl(value, start, end, `[${selected || 'text'}](`, ')', 'url')
       }
+    }
     case 'image':
       return {
         edit: insertWrappedUrl(value, start, end, 'img%(', ')', selected || 'url')

@@ -179,11 +179,51 @@
   line-height: var(--line-height-tight);
 }
 
+.settings-view__link-kind {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background-color: var(--surface-raised);
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+}
+
 .settings-view__link-url {
   overflow-wrap: anywhere;
   color: var(--text-muted);
   font-size: var(--font-size-sm);
   line-height: var(--line-height-normal);
+}
+
+.settings-view__link-display {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-normal);
+}
+
+.settings-view__link-display-label {
+  font-weight: var(--font-weight-medium);
+}
+
+.settings-view__link-display-value {
+  overflow-wrap: anywhere;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius);
+  background-color: var(--surface-muted);
+  color: var(--text-default);
+  font-size: var(--font-size-xs);
+}
+
+.settings-view__link-display-none {
+  color: var(--text-muted);
 }
 
 .settings-view__link-actions {
@@ -242,6 +282,10 @@
   min-width: 0;
 }
 
+.settings-view__field--wide {
+  grid-column: 1 / -1;
+}
+
 .settings-view__field-label {
   color: var(--text-muted);
   font-size: var(--font-size-xs);
@@ -294,6 +338,11 @@
   color: var(--text-muted);
   font-size: var(--font-size-xs);
   line-height: var(--line-height-normal);
+}
+
+.settings-view__hint code {
+  color: var(--text-default);
+  font-size: var(--font-size-xs);
 }
 
 .settings-view__confirm {
