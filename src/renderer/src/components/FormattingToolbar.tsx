@@ -9,7 +9,7 @@ import CatboxUploadPanel from './CatboxUploadPanel'
 import EmojiPicker from './EmojiPicker'
 import './FormattingToolbar.css'
 
-type ToolbarIconAction = Exclude<MarkdownFormatAction, 'header' | 'image-percent'>
+type ToolbarIconAction = Exclude<MarkdownFormatAction, 'image-percent'>
 
 const TOOLBAR_ITEMS: Array<{ action: ToolbarIconAction; label: string }> = [
   { action: 'bold', label: 'Bold' },
@@ -17,6 +17,7 @@ const TOOLBAR_ITEMS: Array<{ action: ToolbarIconAction; label: string }> = [
   { action: 'underline', label: 'Underline' },
   { action: 'strikethrough', label: 'Strikethrough' },
   { action: 'spoiler', label: 'Spoiler' },
+  { action: 'header', label: 'Header' },
   { action: 'link', label: 'Link' },
   { action: 'image', label: 'Image' },
   { action: 'youtube', label: 'YouTube' },
@@ -50,6 +51,11 @@ const ICONS: Record<ToolbarIconAction, ReactNode> = {
       <path d="M17 7c-.8-1.3-2.4-2-4.5-2C9.6 5 8 6.3 8 8.2c0 1.4.8 2.3 2.7 2.8" />
       <path d="M4 12h16" />
       <path d="M8 16.8c.8 1.3 2.4 2 4.5 2 2.9 0 4.5-1.3 4.5-3.2 0-1.2-.6-2-1.8-2.6" />
+    </>
+  ),
+  header: (
+    <>
+      <path d="M7 5v14M17 5v14M7 12h10" />
     </>
   ),
   spoiler: (

@@ -9,6 +9,8 @@ interface AniListToken extends Tokens.Generic {
   percent?: number
 }
 
+let activeSpoilerCollector: string[] | null = null
+
 const HTML_ESCAPES: Record<string, string> = {
   '&': '&amp;',
   '<': '&lt;',
@@ -202,8 +204,16 @@ const spoilerExtension: TokenizerAndRendererExtension = {
   },
   renderer(token) {
     const data = token as AniListToken
+    const collector = activeSpoilerCollector
+    const index = collector?.length ?? 0
 
-    return `<span class="anikit-spoiler" role="button" tabindex="0" aria-label="Spoiler, hover or click to reveal">${this.parser.parseInline(data.tokens ?? [])}</span>`
+    if (collector !== null) collector.push('')
+
+    const innerHtml = this.parser.parseInline(data.tokens ?? [])
+
+    if (collector !== null) collector[index] = innerHtml
+
+    return `<span class="anikit-spoiler" id="anikit-spoiler-${index}" role="button" tabindex="0" aria-label="Spoiler (click to view)"><span class="anikit-spoiler__label">Spoiler (click to view)</span></span>`
   }
 }
 
@@ -356,7 +366,7 @@ function configurePurifier(): void {
       node.setAttribute('role', 'button')
 
       if (!node.hasAttribute('aria-label')) {
-        node.setAttribute('aria-label', 'Spoiler, hover or click to reveal')
+        node.setAttribute('aria-label', 'Spoiler (click to view)')
       }
     }
   })
@@ -417,17 +427,7 @@ function convertHrefLessAnchorsToHighlights(html: string): string {
   return parsed.body.innerHTML
 }
 
-/**
- * Renders AniList-flavoured markdown to sanitized HTML for the live preview.
- * The stored body is never modified by this function.
- */
-export function renderAniListMarkdown(source: string): string {
-  if (source.trim() === '') return ''
-
-  configurePurifier()
-
-  const rawHtml = markdown.parse(source) as string
-
+function sanitizePreviewHtml(rawHtml: string): string {
   const sanitized = DOMPurify.sanitize(rawHtml, {
     USE_PROFILES: { html: true },
     ADD_ATTR: ['style', 'target', 'loading', 'tabindex'],
@@ -461,4 +461,52 @@ export function renderAniListMarkdown(source: string): string {
   }) as string
 
   return convertHrefLessAnchorsToHighlights(sanitized)
+}
+
+export interface RenderedAniListMarkdown {
+  html: string
+  /** Unsanitized inline HTML for each spoiler; sanitize only when revealing it. */
+  spoilerHtml: string[]
+}
+
+function renderPreview(source: string): RenderedAniListMarkdown {
+  const spoilerHtml: string[] = []
+  const previousCollector = activeSpoilerCollector
+  activeSpoilerCollector = spoilerHtml
+
+  let rawHtml: string
+
+  try {
+    rawHtml = markdown.parse(source) as string
+  } finally {
+    activeSpoilerCollector = previousCollector
+  }
+
+  return {
+    html: sanitizePreviewHtml(rawHtml),
+    spoilerHtml
+  }
+}
+
+/**
+ * Renders AniList-flavoured markdown to sanitized HTML for the live preview.
+ * The stored body is never modified by this function.
+ */
+export function renderAniListMarkdown(source: string): string {
+  if (source.trim() === '') return ''
+
+  configurePurifier()
+  return renderPreview(source).html
+}
+
+export function renderAniListMarkdownWithSpoilers(source: string): RenderedAniListMarkdown {
+  if (source.trim() === '') return { html: '', spoilerHtml: [] }
+
+  configurePurifier()
+  return renderPreview(source)
+}
+
+export function sanitizeSpoilerHtml(rawHtml: string): string {
+  configurePurifier()
+  return sanitizePreviewHtml(rawHtml)
 }

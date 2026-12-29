@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import { getInstalledFontCatalog } from '../fonts/fontCatalog'
 import { getBlockTextStyle } from '../fonts/textStyle'
-import { renderAniListMarkdown } from '../markdown/anilistMarkdown'
+import { renderAniListMarkdownWithSpoilers, sanitizeSpoilerHtml } from '../markdown/anilistMarkdown'
 import {
   escapeHtmlAttribute,
   formatMarkdown,
@@ -174,6 +175,10 @@ function BlockEditor({
   const [copyAllToast, setCopyAllToast] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [toolbarDialog, setToolbarDialog] = useState<ToolbarDialogState | null>(null)
+  const [revealedSpoiler, setRevealedSpoiler] = useState<{
+    index: number
+    element: HTMLElement
+  } | null>(null)
   const [showPreview, setShowPreview] = useState(true)
   const [style, setStyle] = useState<ResolvedBlockStyle>(() => resolveBlockStyle(block?.style))
   const [availableFonts, setAvailableFonts] = useState<string[]>([])
@@ -184,7 +189,8 @@ function BlockEditor({
   const bodyRef = useRef<HTMLTextAreaElement>(null)
   const editorRef = useRef<HTMLElement>(null)
   const pendingSelectionRef = useRef<{ selectionStart: number; selectionEnd: number } | null>(null)
-  const previewHtml = useMemo(() => renderAniListMarkdown(draft.body), [draft.body])
+  const previewData = useMemo(() => renderAniListMarkdownWithSpoilers(draft.body), [draft.body])
+  const previewHtml = previewData.html
   const textStyle = getBlockTextStyle(style)
 
   useEffect(() => {
@@ -247,7 +253,7 @@ function BlockEditor({
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape' || event.defaultPrevented || busyAction !== null) return
-      if (toolbarDialog !== null) return
+      if (toolbarDialog !== null || revealedSpoiler !== null) return
 
       const editor = editorRef.current
 
@@ -262,7 +268,48 @@ function BlockEditor({
     return () => {
       document.removeEventListener('keydown', handleKeyDown)
     }
-  }, [busyAction, onClose, toolbarDialog])
+  }, [busyAction, onClose, revealedSpoiler, toolbarDialog])
+
+  useLayoutEffect(() => {
+    if (revealedSpoiler === null) return
+
+    const host = revealedSpoiler.element
+    const originalRole = host.getAttribute('role')
+    const originalTabIndex = host.getAttribute('tabindex')
+    const originalAriaLabel = host.getAttribute('aria-label')
+
+    host.classList.add('anikit-spoiler--revealed')
+    host.removeAttribute('role')
+    host.removeAttribute('tabindex')
+    host.removeAttribute('aria-label')
+
+    return () => {
+      host.classList.remove('anikit-spoiler--revealed')
+
+      if (originalRole !== null) host.setAttribute('role', originalRole)
+      if (originalTabIndex !== null) host.setAttribute('tabindex', originalTabIndex)
+      if (originalAriaLabel !== null) host.setAttribute('aria-label', originalAriaLabel)
+    }
+  }, [revealedSpoiler])
+
+  useEffect(() => {
+    if (revealedSpoiler === null) return
+
+    const host = revealedSpoiler.element
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape') return
+
+      event.preventDefault()
+      setRevealedSpoiler(null)
+      window.requestAnimationFrame(() => host.focus())
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [revealedSpoiler])
 
   useEffect(() => {
     const textarea = bodyRef.current
@@ -277,7 +324,10 @@ function BlockEditor({
 
   const updateField = (field: keyof BlockDraft, value: string): void => {
     setDraft((current) => ({ ...current, [field]: value }))
-    if (field === 'body') setCopied(false)
+    if (field === 'body') {
+      setCopied(false)
+      setRevealedSpoiler(null)
+    }
   }
 
   const handleFormatMarkdown = (action: MarkdownFormatAction): void => {
@@ -431,16 +481,34 @@ function BlockEditor({
     setHeaderFade((current) => ({ ...current, ...patch }))
   }
 
-  const toggleSpoiler = (target: EventTarget | null): void => {
-    if (!(target instanceof Element)) return
+  const openSpoiler = (element: HTMLElement): void => {
+    if (element.classList.contains('anikit-spoiler--revealed')) return
 
-    const spoiler = target.closest('.anikit-spoiler')
+    const match = /^anikit-spoiler-(\d+)$/.exec(element.id)
 
-    if (spoiler instanceof HTMLElement) spoiler.classList.toggle('anikit-spoiler--revealed')
+    if (match === null) return
+
+    const index = Number(match[1])
+
+    if (previewData.spoilerHtml[index] === undefined) return
+
+    setRevealedSpoiler({ index, element })
+  }
+
+  const closeRevealedSpoiler = (): void => {
+    if (revealedSpoiler === null) return
+
+    const host = revealedSpoiler.element
+    setRevealedSpoiler(null)
+    window.requestAnimationFrame(() => host.focus())
   }
 
   const handlePreviewClick = (event: React.MouseEvent<HTMLDivElement>): void => {
-    toggleSpoiler(event.target)
+    if (!(event.target instanceof Element)) return
+
+    const spoiler = event.target.closest('.anikit-spoiler')
+
+    if (spoiler instanceof HTMLElement) openSpoiler(spoiler)
   }
 
   const handlePreviewKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
@@ -449,7 +517,7 @@ function BlockEditor({
     if (!event.target.classList.contains('anikit-spoiler')) return
 
     event.preventDefault()
-    event.target.classList.toggle('anikit-spoiler--revealed')
+    openSpoiler(event.target)
   }
 
   const handleSave = async (): Promise<void> => {
@@ -939,7 +1007,10 @@ function BlockEditor({
                 className="block-editor__preview-toggle"
                 aria-pressed={showPreview}
                 aria-controls={showPreview ? 'block-editor-preview' : undefined}
-                onClick={() => setShowPreview((current) => !current)}
+                onClick={() => {
+                  setRevealedSpoiler(null)
+                  setShowPreview((current) => !current)
+                }}
               >
                 Preview
               </Button>
@@ -1110,6 +1181,43 @@ function BlockEditor({
           onClose={() => setToolbarDialog(null)}
         />
       )}
+      {revealedSpoiler !== null &&
+        revealedSpoiler.element.isConnected &&
+        previewData.spoilerHtml[revealedSpoiler.index] !== undefined &&
+        createPortal(
+          <span className="anikit-spoiler-panel" role="dialog" aria-label="Spoiler content">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="anikit-spoiler__close"
+              aria-label="Close spoiler"
+              onClick={closeRevealedSpoiler}
+              autoFocus
+            >
+              <svg
+                className="anikit-spoiler__close-icon"
+                viewBox="0 0 16 16"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path
+                  d="M3.5 3.5 12.5 12.5M12.5 3.5 3.5 12.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </Button>
+            <span
+              className="anikit-spoiler__content"
+              dangerouslySetInnerHTML={{
+                __html: sanitizeSpoilerHtml(previewData.spoilerHtml[revealedSpoiler.index])
+              }}
+            />
+          </span>,
+          revealedSpoiler.element
+        )}
     </div>
   )
 }
