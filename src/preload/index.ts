@@ -17,6 +17,12 @@ import type { GifExportResult, GifSourcePickResult } from '../renderer/src/types
 import type { Link } from '../renderer/src/types/link'
 import type { PostExportResult } from '../renderer/src/types/postExport'
 import type { ProfileImagePickResult } from '../renderer/src/types/profile'
+import type {
+  ProfileLayoutImageKind,
+  ProfileLayoutImageListResult,
+  ProfileLayoutImagePickResult,
+  ProfileLayoutImageRemoveResult
+} from '../renderer/src/types/profileLayout'
 
 const BLOCKS_READ_CHANNEL = 'blocks:read'
 const BLOCKS_WRITE_CHANNEL = 'blocks:write'
@@ -36,6 +42,9 @@ const CATBOX_UPLOAD_CHANNEL = 'catbox:upload'
 const INSTALLED_FONTS_CHANNEL = 'fonts:get-installed'
 const POST_EXPORT_CHANNEL = 'post:export'
 const PROFILE_PICK_IMAGE_CHANNEL = 'profile:pick-image'
+const PROFILE_LAYOUT_PICK_IMAGE_CHANNEL = 'profile-layouts:pick-image'
+const PROFILE_LAYOUT_LIST_IMAGES_CHANNEL = 'profile-layouts:list-images'
+const PROFILE_LAYOUT_REMOVE_IMAGE_CHANNEL = 'profile-layouts:remove-image'
 const LEGACY_BLOCKS_STORAGE_KEY = 'anikit.blocks'
 
 function readLegacyBlocks(): string | null {
@@ -75,6 +84,15 @@ const api = {
     ipcRenderer.invoke(CATBOX_UPLOAD_CHANNEL, input),
   pickProfileImage: (): Promise<ProfileImagePickResult> =>
     ipcRenderer.invoke(PROFILE_PICK_IMAGE_CHANNEL),
+  pickProfileLayoutImage: (kind: ProfileLayoutImageKind): Promise<ProfileLayoutImagePickResult> =>
+    ipcRenderer.invoke(PROFILE_LAYOUT_PICK_IMAGE_CHANNEL, kind),
+  listProfileLayoutImages: (kind: ProfileLayoutImageKind): Promise<ProfileLayoutImageListResult> =>
+    ipcRenderer.invoke(PROFILE_LAYOUT_LIST_IMAGES_CHANNEL, kind),
+  removeProfileLayoutImage: (
+    kind: ProfileLayoutImageKind,
+    id: string
+  ): Promise<ProfileLayoutImageRemoveResult> =>
+    ipcRenderer.invoke(PROFILE_LAYOUT_REMOVE_IMAGE_CHANNEL, kind, id),
   getPathForFile: (file: File): string => webUtils.getPathForFile(file),
   getInstalledFonts: (): Promise<string[]> => ipcRenderer.invoke(INSTALLED_FONTS_CHANNEL)
 }

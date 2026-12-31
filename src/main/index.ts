@@ -42,6 +42,19 @@ import {
   PROFILE_IMAGE_MAX_BYTES,
   type ProfileImagePickResult
 } from '../renderer/src/types/profile'
+import {
+  PROFILE_LAYOUT_IMAGE_DIRECTORY,
+  PROFILE_LAYOUT_IMAGE_EXTENSIONS,
+  PROFILE_LAYOUT_IMAGE_FOLDERS,
+  PROFILE_LAYOUT_IMAGE_MAX_BYTES,
+  PROFILE_LAYOUT_IMAGE_MIME_TYPES,
+  isProfileLayoutImageKind,
+  type ProfileLayoutImage,
+  type ProfileLayoutImageKind,
+  type ProfileLayoutImageListResult,
+  type ProfileLayoutImagePickResult,
+  type ProfileLayoutImageRemoveResult
+} from '../renderer/src/types/profileLayout'
 
 const BLOCKS_FILE_NAME = 'anikit-blocks.json'
 const BLOCKS_READ_CHANNEL = 'blocks:read'
@@ -62,6 +75,9 @@ const CATBOX_UPLOAD_CHANNEL = 'catbox:upload'
 const INSTALLED_FONTS_CHANNEL = 'fonts:get-installed'
 const POST_EXPORT_CHANNEL = 'post:export'
 const PROFILE_PICK_IMAGE_CHANNEL = 'profile:pick-image'
+const PROFILE_LAYOUT_PICK_IMAGE_CHANNEL = 'profile-layouts:pick-image'
+const PROFILE_LAYOUT_LIST_IMAGES_CHANNEL = 'profile-layouts:list-images'
+const PROFILE_LAYOUT_REMOVE_IMAGE_CHANNEL = 'profile-layouts:remove-image'
 
 // Existing dev profiles keep the previous seed until the JSON file (and legacy
 // "anikit.blocks" localStorage key, if present) is cleared. Seeding never rewrites existing blocks.
@@ -1006,6 +1022,220 @@ function registerProfileHandlers(): void {
   })
 }
 
+function getProfileLayoutImageDirectory(kind: ProfileLayoutImageKind): string {
+  return join(
+    app.getPath('userData'),
+    PROFILE_LAYOUT_IMAGE_DIRECTORY,
+    PROFILE_LAYOUT_IMAGE_FOLDERS[kind]
+  )
+}
+
+function getProfileLayoutImageMimeType(fileName: string): string | null {
+  const extension = extname(fileName).slice(1).toLowerCase()
+
+  return PROFILE_LAYOUT_IMAGE_MIME_TYPES[extension] ?? null
+}
+
+function isSafeProfileLayoutImageId(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.trim() === value &&
+    basename(value) === value &&
+    getProfileLayoutImageMimeType(value) !== null
+  )
+}
+
+function getProfileLayoutImageLabel(kind: ProfileLayoutImageKind): string {
+  return kind === 'banner' ? 'Banner images' : 'Profile icon images'
+}
+
+async function listProfileLayoutImageFiles(
+  kind: ProfileLayoutImageKind
+): Promise<ProfileLayoutImage[]> {
+  const directory = getProfileLayoutImageDirectory(kind)
+
+  await fs.mkdir(directory, { recursive: true })
+  const entries = await fs.readdir(directory, { withFileTypes: true })
+  const images: ProfileLayoutImage[] = []
+
+  for (const entry of entries) {
+    if (!entry.isFile()) continue
+
+    const mimeType = getProfileLayoutImageMimeType(entry.name)
+
+    if (mimeType === null) continue
+
+    try {
+      const stats = await fs.stat(join(directory, entry.name))
+
+      if (!stats.isFile() || stats.size > PROFILE_LAYOUT_IMAGE_MAX_BYTES) continue
+
+      const bytes = await fs.readFile(join(directory, entry.name))
+
+      images.push({
+        id: entry.name,
+        kind,
+        mimeType,
+        size: bytes.byteLength,
+        addedAt: stats.mtime.toISOString(),
+        dataUrl: `data:${mimeType};base64,${bytes.toString('base64')}`
+      })
+    } catch (error) {
+      console.warn(`[profile-layouts] Could not read ${kind} image ${entry.name}.`, error)
+    }
+  }
+
+  images.sort(
+    (left, right) => right.addedAt.localeCompare(left.addedAt) || right.id.localeCompare(left.id)
+  )
+
+  return images
+}
+
+function registerProfileLayoutHandlers(): void {
+  ipcMain.handle(
+    PROFILE_LAYOUT_PICK_IMAGE_CHANNEL,
+    async (event, kind: unknown): Promise<ProfileLayoutImagePickResult> => {
+      if (!isProfileLayoutImageKind(kind)) {
+        return { status: 'error', message: 'The image type is not supported.' }
+      }
+
+      let destination: string | null = null
+
+      try {
+        const options: OpenDialogOptions = {
+          title: `Choose ${kind === 'banner' ? 'a banner' : 'a profile icon'} image`,
+          properties: ['openFile'],
+          filters: [{ name: 'Images', extensions: [...PROFILE_LAYOUT_IMAGE_EXTENSIONS] }]
+        }
+        const owner = BrowserWindow.fromWebContents(event.sender)
+        const selection = owner
+          ? await dialog.showOpenDialog(owner, options)
+          : await dialog.showOpenDialog(options)
+
+        if (selection.canceled || selection.filePaths.length === 0) return { status: 'canceled' }
+
+        const filePath = selection.filePaths[0]
+        let fileSize: number
+
+        try {
+          const stats = await fs.stat(filePath)
+
+          if (!stats.isFile()) {
+            return { status: 'error', message: 'The selected image could not be read.' }
+          }
+
+          fileSize = stats.size
+        } catch {
+          return { status: 'error', message: 'The selected image could not be read.' }
+        }
+
+        if (fileSize > PROFILE_LAYOUT_IMAGE_MAX_BYTES) {
+          return {
+            status: 'error',
+            message: `${getProfileLayoutImageLabel(kind)} must be 10 MB or smaller.`
+          }
+        }
+
+        const extension = extname(filePath).slice(1).toLowerCase()
+        const mimeType = PROFILE_LAYOUT_IMAGE_MIME_TYPES[extension]
+
+        if (mimeType === undefined) {
+          return {
+            status: 'error',
+            message: 'Choose a PNG, JPEG, GIF, WebP, or BMP image.'
+          }
+        }
+
+        const image = nativeImage.createFromPath(filePath)
+
+        if (image.isEmpty()) {
+          return { status: 'error', message: 'Choose a valid image file.' }
+        }
+
+        const directory = getProfileLayoutImageDirectory(kind)
+        const id = `${crypto.randomUUID()}.${extension}`
+
+        await fs.mkdir(directory, { recursive: true })
+        destination = join(directory, id)
+        await fs.copyFile(filePath, destination)
+
+        const [bytes, stats] = await Promise.all([fs.readFile(destination), fs.stat(destination)])
+
+        if (bytes.byteLength > PROFILE_LAYOUT_IMAGE_MAX_BYTES) {
+          await fs.rm(destination, { force: true })
+          destination = null
+          return {
+            status: 'error',
+            message: `${getProfileLayoutImageLabel(kind)} must be 10 MB or smaller.`
+          }
+        }
+
+        destination = null
+
+        return {
+          status: 'selected',
+          image: {
+            id,
+            kind,
+            mimeType,
+            size: bytes.byteLength,
+            addedAt: stats.mtime.toISOString(),
+            dataUrl: `data:${mimeType};base64,${bytes.toString('base64')}`
+          }
+        }
+      } catch (error) {
+        if (destination !== null) {
+          await fs.rm(destination, { force: true }).catch(() => {})
+        }
+
+        console.error('[profile-layouts] Could not save the selected image.', error)
+        return { status: 'error', message: 'The selected image could not be saved.' }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    PROFILE_LAYOUT_LIST_IMAGES_CHANNEL,
+    async (_event, kind: unknown): Promise<ProfileLayoutImageListResult> => {
+      if (!isProfileLayoutImageKind(kind)) {
+        return { status: 'error', message: 'The image type is not supported.' }
+      }
+
+      try {
+        return { status: 'ok', images: await listProfileLayoutImageFiles(kind) }
+      } catch (error) {
+        console.error('[profile-layouts] Could not load saved images.', error)
+        return { status: 'error', message: 'Profile layout images could not be loaded.' }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    PROFILE_LAYOUT_REMOVE_IMAGE_CHANNEL,
+    async (_event, kind: unknown, id: unknown): Promise<ProfileLayoutImageRemoveResult> => {
+      if (!isProfileLayoutImageKind(kind) || !isSafeProfileLayoutImageId(id)) {
+        return {
+          status: 'error',
+          message: 'The selected profile layout image could not be removed.'
+        }
+      }
+
+      try {
+        await fs.rm(join(getProfileLayoutImageDirectory(kind), id), { force: true })
+        return { status: 'removed' }
+      } catch (error) {
+        console.error('[profile-layouts] Could not remove the saved image.', error)
+        return {
+          status: 'error',
+          message: 'The selected profile layout image could not be removed.'
+        }
+      }
+    }
+  )
+}
+
 const LOCAL_FONT_QUERY = `(async () => {
   if (typeof queryLocalFonts !== 'function') return null
   try {
@@ -1111,6 +1341,7 @@ app.whenReady().then(() => {
   registerCatboxHandlers()
   registerFontHandlers()
   registerProfileHandlers()
+  registerProfileLayoutHandlers()
 
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.anikit.app')

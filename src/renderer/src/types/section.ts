@@ -1,4 +1,11 @@
-export const SIDEBAR_SECTIONS = ['Home', 'Library', 'Categories', 'Dividers', 'GIF Maker'] as const
+export const SIDEBAR_SECTIONS = [
+  'Home',
+  'Library',
+  'Categories',
+  'Dividers',
+  'GIF Maker',
+  'Profile Layouts'
+] as const
 
 export const APP_SECTIONS = [...SIDEBAR_SECTIONS, 'Settings'] as const
 

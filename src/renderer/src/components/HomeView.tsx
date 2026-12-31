@@ -58,6 +58,17 @@ const QUICK_NAV_ITEMS: QuickNavItem[] = [
     )
   },
   {
+    section: 'Profile Layouts',
+    description: 'Keep reusable banners, profile icons, and bio descriptions.',
+    icon: (
+      <>
+        <rect x="3" y="4" width="18" height="7" rx="1.5" />
+        <circle cx="8" cy="16" r="2.5" />
+        <path d="M13 15h7M13 19h5" />
+      </>
+    )
+  },
+  {
     section: 'Settings',
     description: 'Configure links, previews, tags, and preferences.',
     icon: (

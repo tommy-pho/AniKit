@@ -11,6 +11,7 @@ import DividersView from './components/DividersView'
 import GifMakerView from './components/GifMakerView'
 import HomeView from './components/HomeView'
 import ProfileMenu from './components/ProfileMenu'
+import ProfileLayoutsView from './components/ProfileLayoutsView'
 import SettingsView from './components/SettingsView'
 import { SIDEBAR_SECTIONS, type AppSection } from './types/section'
 import type { BackupSummary } from './types/backup'
@@ -328,6 +329,8 @@ function App(): React.JSX.Element {
           <DividersView />
         ) : activeSection === 'GIF Maker' ? (
           <GifMakerView />
+        ) : activeSection === 'Profile Layouts' ? (
+          <ProfileLayoutsView />
         ) : (
           <SettingsView />
         )}

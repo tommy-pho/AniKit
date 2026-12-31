@@ -16,6 +16,12 @@ import type { GifExportResult, GifSourcePickResult } from '../renderer/src/types
 import type { Link } from '../renderer/src/types/link'
 import type { PostExportResult } from '../renderer/src/types/postExport'
 import type { ProfileImagePickResult } from '../renderer/src/types/profile'
+import type {
+  ProfileLayoutImageKind,
+  ProfileLayoutImageListResult,
+  ProfileLayoutImagePickResult,
+  ProfileLayoutImageRemoveResult
+} from '../renderer/src/types/profileLayout'
 
 export interface AnikitApi {
   readBlocks: () => Promise<ContentBlock[]>
@@ -35,6 +41,12 @@ export interface AnikitApi {
   pickCatboxFile: () => Promise<CatboxPickResult>
   uploadCatboxFile: (input: CatboxUploadInput) => Promise<CatboxUploadResult>
   pickProfileImage: () => Promise<ProfileImagePickResult>
+  pickProfileLayoutImage: (kind: ProfileLayoutImageKind) => Promise<ProfileLayoutImagePickResult>
+  listProfileLayoutImages: (kind: ProfileLayoutImageKind) => Promise<ProfileLayoutImageListResult>
+  removeProfileLayoutImage: (
+    kind: ProfileLayoutImageKind,
+    id: string
+  ) => Promise<ProfileLayoutImageRemoveResult>
   getPathForFile: (file: File) => string
   getInstalledFonts: () => Promise<string[]>
 }
