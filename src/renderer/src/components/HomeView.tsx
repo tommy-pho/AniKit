@@ -69,6 +69,17 @@ const QUICK_NAV_ITEMS: QuickNavItem[] = [
     )
   },
   {
+    section: 'Lyrics',
+    description: 'Build aligned Source, Romanization, and English lyric blocks.',
+    icon: (
+      <>
+        <path d="M9 18V5l10-2v13" />
+        <circle cx="6" cy="18" r="3" />
+        <circle cx="16" cy="16" r="3" />
+      </>
+    )
+  },
+  {
     section: 'Settings',
     description: 'Configure links, previews, tags, and preferences.',
     icon: (

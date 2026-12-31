@@ -10,6 +10,7 @@ import ComposeView from './components/ComposeView'
 import DividersView from './components/DividersView'
 import GifMakerView from './components/GifMakerView'
 import HomeView from './components/HomeView'
+import LyricsView from './components/LyricsView'
 import ProfileMenu from './components/ProfileMenu'
 import ProfileLayoutsView from './components/ProfileLayoutsView'
 import SettingsView from './components/SettingsView'
@@ -331,6 +332,8 @@ function App(): React.JSX.Element {
           <GifMakerView />
         ) : activeSection === 'Profile Layouts' ? (
           <ProfileLayoutsView />
+        ) : activeSection === 'Lyrics' ? (
+          <LyricsView />
         ) : (
           <SettingsView />
         )}

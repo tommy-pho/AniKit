@@ -1,0 +1,433 @@
+.lyrics-view {
+  --lyrics-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.lyrics-view__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 64rem;
+}
+
+.lyrics-view__title {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+}
+
+.lyrics-view__subtitle {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-normal);
+}
+
+.lyrics-view__notice {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius);
+  background-color: var(--surface-raised);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-normal);
+  overflow-wrap: anywhere;
+}
+
+.lyrics-view__notice--error {
+  color: var(--feedback-error);
+}
+
+.lyrics-view__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background-color: var(--surface-raised);
+  box-shadow: var(--shadow-panel);
+}
+
+.lyrics-view__panel-header,
+.lyrics-view__section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.lyrics-view__panel-heading {
+  display: flex;
+  flex: 1 1 24rem;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.lyrics-view__panel-title,
+.lyrics-view__section-title {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+}
+
+.lyrics-view__panel-description,
+.lyrics-view__section-description {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+.lyrics-source__meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-3);
+}
+
+.lyrics-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.lyrics-field__label {
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+}
+
+.lyrics-field__optional {
+  color: var(--text-muted);
+  font-weight: var(--font-weight-regular);
+}
+
+.lyrics-field__input,
+.lyrics-field__textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius);
+  background-color: var(--surface-canvas);
+  color: var(--text-strong);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-normal);
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.lyrics-field__input {
+  min-height: var(--control-height-md);
+}
+
+.lyrics-field__textarea {
+  min-height: 15rem;
+  resize: vertical;
+}
+
+.lyrics-field__input::placeholder,
+.lyrics-field__textarea::placeholder {
+  color: var(--text-muted);
+}
+
+.lyrics-field__input:hover:not(:disabled),
+.lyrics-field__textarea:hover:not(:disabled) {
+  border-color: var(--border-hover);
+}
+
+.lyrics-field__input:focus-visible,
+.lyrics-field__textarea:focus-visible {
+  outline: var(--focus-ring-width) solid var(--accent);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.lyrics-field__input:disabled,
+.lyrics-field__textarea:disabled {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+.lyrics-detection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius);
+  background-color: var(--surface-muted);
+}
+
+.lyrics-detection__main,
+.lyrics-detection__detail {
+  margin: 0;
+  overflow-wrap: anywhere;
+  line-height: var(--line-height-normal);
+}
+
+.lyrics-detection__main {
+  color: var(--text-strong);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.lyrics-detection__detail {
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.lyrics-stanzas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.lyrics-stanzas__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.lyrics-stanzas__empty {
+  margin: 0;
+  padding: var(--space-4);
+  border: var(--border-width) dashed var(--border-default);
+  border-radius: var(--radius-lg);
+  background-color: var(--surface-raised);
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+.lyrics-stanza {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background-color: var(--surface-raised);
+  box-shadow: var(--shadow-panel);
+}
+
+.lyrics-stanza__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.lyrics-stanza__title {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+}
+
+.lyrics-stanza__source-count {
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+}
+
+.lyrics-stanza__labels {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.lyrics-stanza__label {
+  margin: 0;
+  color: var(--text-default);
+  font-family: var(--lyrics-font-mono);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-normal);
+  overflow-wrap: anywhere;
+}
+
+.lyrics-stanza__alert {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--feedback-error);
+  border-radius: var(--radius);
+  background-color: var(--surface-canvas);
+  color: var(--feedback-error);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-normal);
+  overflow-wrap: anywhere;
+}
+
+.lyrics-stanza__blocks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+@media (max-width: 1040px) {
+  .lyrics-stanza__blocks {
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  }
+}
+
+.lyrics-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius);
+  background-color: var(--surface-canvas);
+}
+
+.lyrics-block__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.lyrics-block__heading-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.lyrics-block__heading {
+  margin: 0;
+  color: var(--text-strong);
+  font-family: var(--lyrics-font-mono);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+  white-space: nowrap;
+  overflow-x: auto;
+}
+
+.lyrics-block__count {
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-tight);
+}
+
+.lyrics-block__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--control-height-sm);
+}
+
+.lyrics-copy-status {
+  color: var(--accent-foreground);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-normal);
+  white-space: nowrap;
+}
+
+.lyrics-copy-all {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.lyrics-block__source,
+.lyrics-block__textarea {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: 6.5rem;
+  margin: 0;
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius);
+  background-color: var(--surface-raised);
+  color: var(--text-default);
+  font-family: var(--lyrics-font-mono);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+  white-space: pre;
+  overflow: auto;
+  tab-size: 2;
+}
+
+.lyrics-block__textarea {
+  resize: vertical;
+}
+
+.lyrics-block__textarea::placeholder {
+  color: var(--text-muted);
+}
+
+.lyrics-block__textarea:hover:not(:disabled) {
+  border-color: var(--border-hover);
+}
+
+.lyrics-block__source:focus-visible,
+.lyrics-block__textarea:focus-visible,
+.lyrics-output__text:focus-visible {
+  outline: var(--focus-ring-width) solid var(--accent);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.lyrics-output__empty {
+  margin: 0;
+  padding: var(--space-4);
+  border: var(--border-width) dashed var(--border-default);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+.lyrics-output__text {
+  max-height: 36rem;
+  margin: 0;
+  padding: var(--space-4);
+  overflow: auto;
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius);
+  background-color: var(--surface-canvas);
+  color: var(--text-default);
+  font-family: var(--lyrics-font-mono);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+  white-space: pre;
+  tab-size: 2;
+}
