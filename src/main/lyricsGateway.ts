@@ -2,8 +2,6 @@ import { app, ipcMain } from 'electron'
 import { promises as fs } from 'fs'
 import { join } from 'path'
 import { LYRICS_ENGINE_PROMPT } from './lyricsEnginePrompt'
-import { splitLyricsForGateway } from './lyricsBatching'
-import { parseLyricsTranslationOutput } from '../renderer/src/utils/lyrics'
 import {
   LYRICS_GATEWAY_DEFAULT_BASE_URL,
   LYRICS_GATEWAY_DEFAULT_MODEL,
@@ -23,7 +21,6 @@ const LYRICS_GATEWAY_KEY_FILE_NAME = 'ai-gateway-key.json'
 const REQUEST_TIMEOUT_MS = 300_000
 const REQUEST_RETRY_DELAY_MS = 2_000
 const MAX_REQUEST_ATTEMPTS = 2
-const DIAGNOSTIC_PREFIX_LENGTH = 400
 const REQUEST_BUSY_ERROR =
   'A request to the AI Gateway is already in progress. Please wait for it to finish.'
 const NO_API_KEY_ERROR = 'No API key is configured. Add one in Settings → Lyrics.'
@@ -483,36 +480,9 @@ export function registerLyricsGatewayHandlers(): void {
       const settings = await readStoredSettings()
       const setup = prepareGatewayRequest(settings)
       if (!setup.ok) return { ok: false, error: setup.error }
-      const parts = splitLyricsForGateway(parsed)
 
-      return withGatewayAccess(
-        setup,
-        { ok: false, error: REQUEST_BUSY_ERROR },
-        async (endpoint) => {
-          const texts: string[] = []
-
-          for (const part of parts) {
-            const result = await completeGatewayRequest(
-              endpoint,
-              buildTranslationMessages(part),
-              settings
-            )
-            if (!result.ok) return result
-            texts.push(result.text)
-          }
-
-          const combinedText = texts.join('\n\n')
-          if (parseLyricsTranslationOutput(combinedText).length === 0) {
-            const prefix = combinedText.slice(0, DIAGNOSTIC_PREFIX_LENGTH)
-            const safePrefix =
-              settings.apiKey === '' ? prefix : prefix.split(settings.apiKey).join('[redacted]')
-            console.warn(
-              `[lyrics] Translation response could not be parsed. length=${combinedText.length} prefix=${JSON.stringify(safePrefix)}`
-            )
-          }
-
-          return { ok: true, text: combinedText }
-        }
+      return withGatewayAccess(setup, { ok: false, error: REQUEST_BUSY_ERROR }, async (endpoint) =>
+        completeGatewayRequest(endpoint, buildTranslationMessages(parsed), settings)
       )
     }
   )

@@ -7,17 +7,14 @@ import type {
 } from '../types/lyrics'
 import { copyTextToClipboard } from '../utils/clipboard'
 import {
+  applyLyricsJsonTranslation,
   countLyricsLines,
   detectLyricsLanguage,
-  fillLyricsTranslationsFromModel,
   formatLyricsOutput,
-  getLyricsTranslationResponseError,
   getLyricsTranslation,
-  LYRICS_UNPARSEABLE_RESPONSE_ERROR,
   normalizeLyricsBlockText,
-  parseLyricsTranslationOutput,
-  parseLyricsStanzas,
-  type LyricsModelFillResult
+  parseLyricsJsonTranslation,
+  parseLyricsStanzas
 } from '../utils/lyrics'
 import { loadLyricsDraft, saveLyricsDraft } from '../utils/lyricsDraft'
 import Button from './Button'
@@ -34,10 +31,6 @@ type TranslationNotice = { kind: 'success' | 'warning'; text: string }
 
 function getLineCountLabel(count: number): string {
   return `${count} ${count === 1 ? 'line' : 'lines'}`
-}
-
-function getStanzaCountLabel(count: number): string {
-  return `${count} ${count === 1 ? 'stanza' : 'stanzas'}`
 }
 
 function getStanzaName(index: number, stanza: LyricsStanza): string {
@@ -66,19 +59,6 @@ function getMismatchNotice(
 
   if (mismatches.length === 0) return null
   return `${getStanzaName(index, stanza)}: ${mismatches.join('; ')}.`
-}
-
-function getAlignmentTotalsMessage(result: LyricsModelFillResult): string {
-  const sourceSummary = `Source has ${getStanzaCountLabel(result.sourceStanzaCount)} / ${getLineCountLabel(result.sourceLineTotal)}`
-  const responseSummary = `response has ${getStanzaCountLabel(result.responseStanzaCount)}`
-  const romanizationTotal = result.romanization.responseLineTotal
-  const englishTotal = result.english.responseLineTotal
-
-  if (romanizationTotal === englishTotal) {
-    return `${sourceSummary}; ${responseSummary} / ${getLineCountLabel(romanizationTotal)}.`
-  }
-
-  return `${sourceSummary}; ${responseSummary} / ${romanizationTotal} Romanization ${romanizationTotal === 1 ? 'line' : 'lines'} and ${englishTotal} English ${englishTotal === 1 ? 'line' : 'lines'}.`
 }
 
 function getDetectionDetail(detection: LyricsLanguageDetection): string {
@@ -278,18 +258,9 @@ function LyricsView(): React.JSX.Element {
 
   const handleSourceChange = (value: string): void => {
     const current = draftRef.current
-    const nextStanzas = parseLyricsStanzas(value)
-    const nextTranslations: LyricsDraft['translations'] = {}
 
     clearTranslationFeedback()
-
-    nextStanzas.forEach((_, index) => {
-      const key = String(index)
-      const existing = current.translations[key]
-      if (existing) nextTranslations[key] = existing
-    })
-
-    commitDraft({ ...current, source: value, translations: nextTranslations })
+    commitDraft({ ...current, source: value, translations: {} })
   }
 
   const handleTranslationChange = (index: number, field: TranslationField, value: string): void => {
@@ -339,76 +310,27 @@ function LyricsView(): React.JSX.Element {
         return
       }
 
-      const modelStanzas = parseLyricsTranslationOutput(result.text)
-      if (modelStanzas.length === 0) {
-        setTranslationError(
-          getLyricsTranslationResponseError(result.text) ?? LYRICS_UNPARSEABLE_RESPONSE_ERROR
-        )
+      const parsed = parseLyricsJsonTranslation(result.text)
+      if (!parsed.ok) {
+        commitDraft({ ...current, translations: {} })
+        setTranslationError(parsed.error)
         setRawTranslationResponse(result.text)
         setShowRawTranslationResponse(false)
         return
       }
 
-      const fill = fillLyricsTranslationsFromModel(
-        requestedStanzas,
-        modelStanzas,
-        current.translations
-      )
+      const filled = applyLyricsJsonTranslation(requestedStanzas, parsed.value)
+      commitDraft({ ...current, translations: filled.translations })
 
-      if (fill.filledStanzas === 0) {
-        setTranslationError(
-          'The translation response did not contain usable Romanization or English text. Existing fields were left unchanged.'
-        )
-        setRawTranslationResponse(result.text)
-        setShowRawTranslationResponse(false)
-        return
-      }
-
-      const mismatchedStanzaNames: string[] = []
-      for (const index of fill.changedStanzaIndexes) {
-        if (
-          getMismatchNotice(
-            index,
-            requestedStanzas[index],
-            getLyricsTranslation(fill.translations, index)
-          )
-        ) {
-          mismatchedStanzaNames.push(getStanzaName(index, requestedStanzas[index]))
-        }
-      }
-
-      commitDraft({ ...current, translations: fill.translations })
-
-      const warnings: string[] = []
-      const totalsMatch = fill.romanization.totalsMatch && fill.english.totalsMatch
-      const boundaryNote =
-        fill.countsDiffer && totalsMatch
-          ? `The AI inferred ${getStanzaCountLabel(fill.responseStanzaCount)} (source: ${fill.sourceStanzaCount}); matching line totals were aligned to your source stanzas.`
-          : null
-
-      if (fill.countsDiffer && !totalsMatch) {
-        warnings.push(getAlignmentTotalsMessage(fill))
-      }
-      if (fill.missingBlocks > 0) {
-        warnings.push(
-          `${fill.missingBlocks} Romanization or English block${fill.missingBlocks === 1 ? '' : 's'} ${fill.missingBlocks === 1 ? 'was' : 'were'} missing or empty and skipped.`
-        )
-      }
-      if (mismatchedStanzaNames.length > 0) {
-        warnings.push(
-          `Line counts still differ in ${mismatchedStanzaNames.join(', ')}. Check those stanza alerts.`
-        )
-      }
-
-      if (warnings.length > 0) {
+      if (filled.warnings.length > 0) {
         setTranslationNotice({
           kind: 'warning',
-          text: `Translation applied with warnings. ${[...warnings, ...(boundaryNote ? [boundaryNote] : [])].join(' ')}`
+          text: `Translation filled with warnings. ${filled.warnings.join(' ')}`
         })
       } else {
         setTranslationNotice({
           kind: 'success',
-          text: `Filled Romanization and English for ${fill.filledStanzas} stanza${fill.filledStanzas === 1 ? '' : 's'}.${boundaryNote ? ` ${boundaryNote}` : ''}`
+          text: 'Filled Romanization and English.'
         })
       }
     } catch {
