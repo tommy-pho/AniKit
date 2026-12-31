@@ -1,3 +1,4 @@
+import './fetchDispatcher'
 import { app, shell, BrowserWindow, Menu, ipcMain, dialog, session, nativeImage } from 'electron'
 import type { OpenDialogOptions, SaveDialogOptions, WebContents } from 'electron'
 import { openAsBlob, promises as fs } from 'fs'
