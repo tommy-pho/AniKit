@@ -18,8 +18,11 @@ import type { Link } from '../renderer/src/types/link'
 import type { PostExportResult } from '../renderer/src/types/postExport'
 import type { ProfileImagePickResult } from '../renderer/src/types/profile'
 import type {
+  ProfileLayoutImageDownloadResult,
   ProfileLayoutImageKind,
   ProfileLayoutImageListResult,
+  ProfileLayoutImageMetadata,
+  ProfileLayoutImageMetadataUpdateResult,
   ProfileLayoutImagePickResult,
   ProfileLayoutImageRemoveResult
 } from '../renderer/src/types/profileLayout'
@@ -44,6 +47,8 @@ const POST_EXPORT_CHANNEL = 'post:export'
 const PROFILE_PICK_IMAGE_CHANNEL = 'profile:pick-image'
 const PROFILE_LAYOUT_PICK_IMAGE_CHANNEL = 'profile-layouts:pick-image'
 const PROFILE_LAYOUT_LIST_IMAGES_CHANNEL = 'profile-layouts:list-images'
+const PROFILE_LAYOUT_UPDATE_IMAGE_METADATA_CHANNEL = 'profile-layouts:update-image-metadata'
+const PROFILE_LAYOUT_DOWNLOAD_IMAGE_CHANNEL = 'profile-layouts:download-image'
 const PROFILE_LAYOUT_REMOVE_IMAGE_CHANNEL = 'profile-layouts:remove-image'
 const LEGACY_BLOCKS_STORAGE_KEY = 'anikit.blocks'
 
@@ -88,6 +93,17 @@ const api = {
     ipcRenderer.invoke(PROFILE_LAYOUT_PICK_IMAGE_CHANNEL, kind),
   listProfileLayoutImages: (kind: ProfileLayoutImageKind): Promise<ProfileLayoutImageListResult> =>
     ipcRenderer.invoke(PROFILE_LAYOUT_LIST_IMAGES_CHANNEL, kind),
+  updateProfileLayoutImageMetadata: (
+    kind: ProfileLayoutImageKind,
+    id: string,
+    metadata: ProfileLayoutImageMetadata
+  ): Promise<ProfileLayoutImageMetadataUpdateResult> =>
+    ipcRenderer.invoke(PROFILE_LAYOUT_UPDATE_IMAGE_METADATA_CHANNEL, kind, id, metadata),
+  downloadProfileLayoutImage: (
+    kind: ProfileLayoutImageKind,
+    id: string
+  ): Promise<ProfileLayoutImageDownloadResult> =>
+    ipcRenderer.invoke(PROFILE_LAYOUT_DOWNLOAD_IMAGE_CHANNEL, kind, id),
   removeProfileLayoutImage: (
     kind: ProfileLayoutImageKind,
     id: string

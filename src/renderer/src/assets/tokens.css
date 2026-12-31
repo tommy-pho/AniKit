@@ -7,6 +7,11 @@
   --brand-bevel-shade: rgb(0 0 0 / 0.32);
   --hover-accent: rgb(61, 180, 242);
 
+  /* Customizable Profile Layouts Highlights border colors (overridden by Settings) */
+  --profile-layouts-highlight-border-start: #f857ff;
+  --profile-layouts-highlight-border-end: #23d5ff;
+  --profile-layouts-highlight-streak: #ffffff;
+
   /*
    * Legacy category accents are intentionally fixed: existing stored categories may
    * reference these tokens and must keep rendering with their original colors.

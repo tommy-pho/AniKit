@@ -47,11 +47,16 @@ import {
   PROFILE_LAYOUT_IMAGE_EXTENSIONS,
   PROFILE_LAYOUT_IMAGE_FOLDERS,
   PROFILE_LAYOUT_IMAGE_MAX_BYTES,
+  PROFILE_LAYOUT_IMAGE_METADATA_FILE_NAME,
   PROFILE_LAYOUT_IMAGE_MIME_TYPES,
   isProfileLayoutImageKind,
+  type ProfileLayoutImageDownloadResult,
   type ProfileLayoutImage,
   type ProfileLayoutImageKind,
   type ProfileLayoutImageListResult,
+  type ProfileLayoutImageMetadata,
+  type ProfileLayoutImageMetadataStore,
+  type ProfileLayoutImageMetadataUpdateResult,
   type ProfileLayoutImagePickResult,
   type ProfileLayoutImageRemoveResult
 } from '../renderer/src/types/profileLayout'
@@ -77,6 +82,8 @@ const POST_EXPORT_CHANNEL = 'post:export'
 const PROFILE_PICK_IMAGE_CHANNEL = 'profile:pick-image'
 const PROFILE_LAYOUT_PICK_IMAGE_CHANNEL = 'profile-layouts:pick-image'
 const PROFILE_LAYOUT_LIST_IMAGES_CHANNEL = 'profile-layouts:list-images'
+const PROFILE_LAYOUT_UPDATE_IMAGE_METADATA_CHANNEL = 'profile-layouts:update-image-metadata'
+const PROFILE_LAYOUT_DOWNLOAD_IMAGE_CHANNEL = 'profile-layouts:download-image'
 const PROFILE_LAYOUT_REMOVE_IMAGE_CHANNEL = 'profile-layouts:remove-image'
 
 // Existing dev profiles keep the previous seed until the JSON file (and legacy
@@ -1046,6 +1053,143 @@ function isSafeProfileLayoutImageId(value: unknown): value is string {
   )
 }
 
+function getProfileLayoutImageMetadataFilePath(): string {
+  return join(
+    app.getPath('userData'),
+    PROFILE_LAYOUT_IMAGE_DIRECTORY,
+    PROFILE_LAYOUT_IMAGE_METADATA_FILE_NAME
+  )
+}
+
+function createEmptyProfileLayoutImageMetadataStore(): ProfileLayoutImageMetadataStore {
+  return { banners: {}, icons: {} }
+}
+
+async function readProfileLayoutImageMetadataFile(): Promise<ProfileLayoutImageMetadataStore> {
+  const filePath = getProfileLayoutImageMetadataFilePath()
+  let contents: string
+
+  try {
+    contents = await fs.readFile(filePath, 'utf8')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return createEmptyProfileLayoutImageMetadataStore()
+    }
+
+    throw error
+  }
+
+  let parsed: unknown
+
+  try {
+    parsed = JSON.parse(contents)
+  } catch {
+    console.warn(`[profile-layouts] Could not parse "${filePath}".`)
+    return createEmptyProfileLayoutImageMetadataStore()
+  }
+
+  const store = createEmptyProfileLayoutImageMetadataStore()
+
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return store
+
+  const record = parsed as Record<string, unknown>
+
+  for (const folder of ['banners', 'icons'] as const) {
+    const bucket = record[folder]
+
+    if (typeof bucket !== 'object' || bucket === null || Array.isArray(bucket)) continue
+
+    for (const [id, value] of Object.entries(bucket as Record<string, unknown>)) {
+      if (typeof value !== 'object' || value === null || Array.isArray(value)) continue
+
+      const candidate = value as Record<string, unknown>
+      const title = typeof candidate.title === 'string' ? candidate.title : ''
+      const description = typeof candidate.description === 'string' ? candidate.description : ''
+
+      if (typeof candidate.title !== 'string' && typeof candidate.description !== 'string') continue
+
+      store[folder][id] = { title, description }
+    }
+  }
+
+  return store
+}
+
+async function writeProfileLayoutImageMetadataFile(
+  store: ProfileLayoutImageMetadataStore
+): Promise<void> {
+  const filePath = getProfileLayoutImageMetadataFilePath()
+  await fs.mkdir(dirname(filePath), { recursive: true })
+
+  const serialized = `${JSON.stringify(store, null, 2)}\n`
+  const tempPath = `${filePath}.${crypto.randomUUID()}.tmp`
+
+  try {
+    await fs.writeFile(tempPath, serialized, 'utf8')
+
+    try {
+      await fs.rename(tempPath, filePath)
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+
+      if (code !== 'EPERM' && code !== 'EACCES' && code !== 'EBUSY' && code !== 'EEXIST') {
+        throw error
+      }
+
+      await fs.writeFile(filePath, serialized, 'utf8')
+    }
+  } finally {
+    await fs.rm(tempPath, { force: true }).catch(() => undefined)
+  }
+}
+
+let profileLayoutMetadataQueue: Promise<void> = Promise.resolve()
+
+function withProfileLayoutMetadataLock<T>(task: () => Promise<T>): Promise<T> {
+  const result = profileLayoutMetadataQueue.then(task, task)
+  profileLayoutMetadataQueue = result.then(
+    () => undefined,
+    () => undefined
+  )
+  return result
+}
+
+function isProfileLayoutImageMetadata(value: unknown): value is ProfileLayoutImageMetadata {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+
+  const candidate = value as Partial<ProfileLayoutImageMetadata>
+
+  return typeof candidate.title === 'string' && typeof candidate.description === 'string'
+}
+
+function getProfileLayoutDownloadDateStamp(date = new Date()): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
+    date.getDate()
+  ).padStart(2, '0')}`
+}
+
+function getProfileLayoutImageDownloadFileName(
+  title: string,
+  kind: ProfileLayoutImageKind,
+  extension: string
+): string {
+  const fallback = `anikit-${kind}-${getProfileLayoutDownloadDateStamp()}.${extension}`
+  const sanitized = Array.from(title, (character) => {
+    const code = character.charCodeAt(0)
+
+    return code <= 0x1f || '<>:"/\\|?*'.includes(character) ? ' ' : character
+  }).join('')
+  const stem = sanitized
+    .replace(/\s+/g, ' ')
+    .replace(/\.(png|jpe?g|gif|webp|bmp)$/i, '')
+    .replace(/[. ]+$/g, '')
+    .trim()
+    .slice(0, 80)
+    .trim()
+
+  return stem === '' ? fallback : `${stem}.${extension}`
+}
+
 function getProfileLayoutImageLabel(kind: ProfileLayoutImageKind): string {
   return kind === 'banner' ? 'Banner images' : 'Profile icon images'
 }
@@ -1056,6 +1200,10 @@ async function listProfileLayoutImageFiles(
   const directory = getProfileLayoutImageDirectory(kind)
 
   await fs.mkdir(directory, { recursive: true })
+  const metadataStore = await withProfileLayoutMetadataLock(() =>
+    readProfileLayoutImageMetadataFile()
+  )
+  const metadata = metadataStore[PROFILE_LAYOUT_IMAGE_FOLDERS[kind]]
   const entries = await fs.readdir(directory, { withFileTypes: true })
   const images: ProfileLayoutImage[] = []
 
@@ -1076,6 +1224,8 @@ async function listProfileLayoutImageFiles(
       images.push({
         id: entry.name,
         kind,
+        title: metadata[entry.name]?.title ?? '',
+        description: metadata[entry.name]?.description ?? '',
         mimeType,
         size: bytes.byteLength,
         addedAt: stats.mtime.toISOString(),
@@ -1160,6 +1310,8 @@ function registerProfileLayoutHandlers(): void {
         await fs.mkdir(directory, { recursive: true })
         destination = join(directory, id)
         await fs.copyFile(filePath, destination)
+        const addedAt = new Date()
+        await fs.utimes(destination, addedAt, addedAt)
 
         const [bytes, stats] = await Promise.all([fs.readFile(destination), fs.stat(destination)])
 
@@ -1179,6 +1331,8 @@ function registerProfileLayoutHandlers(): void {
           image: {
             id,
             kind,
+            title: '',
+            description: '',
             mimeType,
             size: bytes.byteLength,
             addedAt: stats.mtime.toISOString(),
@@ -1213,6 +1367,99 @@ function registerProfileLayoutHandlers(): void {
   )
 
   ipcMain.handle(
+    PROFILE_LAYOUT_UPDATE_IMAGE_METADATA_CHANNEL,
+    async (
+      _event,
+      kind: unknown,
+      id: unknown,
+      metadata: unknown
+    ): Promise<ProfileLayoutImageMetadataUpdateResult> => {
+      if (
+        !isProfileLayoutImageKind(kind) ||
+        !isSafeProfileLayoutImageId(id) ||
+        !isProfileLayoutImageMetadata(metadata)
+      ) {
+        return { status: 'error', message: 'The image details could not be saved.' }
+      }
+
+      const next = {
+        title: metadata.title.trim(),
+        description: metadata.description.trim()
+      }
+
+      try {
+        return await withProfileLayoutMetadataLock(
+          async (): Promise<ProfileLayoutImageMetadataUpdateResult> => {
+            const imagePath = join(getProfileLayoutImageDirectory(kind), id)
+            const stats = await fs.stat(imagePath).catch(() => null)
+
+            if (!stats?.isFile()) {
+              return { status: 'error', message: 'The selected image is no longer available.' }
+            }
+
+            const store = await readProfileLayoutImageMetadataFile()
+            store[PROFILE_LAYOUT_IMAGE_FOLDERS[kind]][id] = next
+            await writeProfileLayoutImageMetadataFile(store)
+            return { status: 'saved', title: next.title, description: next.description }
+          }
+        )
+      } catch (error) {
+        console.error('[profile-layouts] Could not save the image details.', error)
+        return { status: 'error', message: 'The image details could not be saved.' }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    PROFILE_LAYOUT_DOWNLOAD_IMAGE_CHANNEL,
+    async (event, kind: unknown, id: unknown): Promise<ProfileLayoutImageDownloadResult> => {
+      if (!isProfileLayoutImageKind(kind) || !isSafeProfileLayoutImageId(id)) {
+        return { status: 'error', message: 'The selected image could not be downloaded.' }
+      }
+
+      try {
+        const extension = extname(id).slice(1).toLowerCase()
+        const sourcePath = join(getProfileLayoutImageDirectory(kind), id)
+        const stats = await fs.stat(sourcePath).catch(() => null)
+
+        if (!stats?.isFile()) {
+          return { status: 'error', message: 'The selected image is no longer available.' }
+        }
+
+        const metadataStore = await withProfileLayoutMetadataLock(() =>
+          readProfileLayoutImageMetadataFile()
+        )
+        const title = metadataStore[PROFILE_LAYOUT_IMAGE_FOLDERS[kind]][id]?.title ?? ''
+        const fileName = getProfileLayoutImageDownloadFileName(title, kind, extension)
+        const options: SaveDialogOptions = {
+          title: kind === 'banner' ? 'Save banner image' : 'Save profile icon',
+          defaultPath: join(app.getPath('downloads'), fileName),
+          filters: [
+            {
+              name: kind === 'banner' ? 'Banner image' : 'Profile icon image',
+              extensions: [extension]
+            }
+          ],
+          properties: ['createDirectory', 'showOverwriteConfirmation']
+        }
+        const owner = BrowserWindow.fromWebContents(event.sender)
+        const selection = owner
+          ? await dialog.showSaveDialog(owner, options)
+          : await dialog.showSaveDialog(options)
+
+        if (selection.canceled || !selection.filePath) return { status: 'canceled' }
+
+        const bytes = await fs.readFile(sourcePath)
+        await fs.writeFile(selection.filePath, bytes)
+        return { status: 'exported', filePath: selection.filePath }
+      } catch (error) {
+        console.error('[profile-layouts] Could not download the saved image.', error)
+        return { status: 'error', message: 'The image could not be downloaded.' }
+      }
+    }
+  )
+
+  ipcMain.handle(
     PROFILE_LAYOUT_REMOVE_IMAGE_CHANNEL,
     async (_event, kind: unknown, id: unknown): Promise<ProfileLayoutImageRemoveResult> => {
       if (!isProfileLayoutImageKind(kind) || !isSafeProfileLayoutImageId(id)) {
@@ -1223,7 +1470,21 @@ function registerProfileLayoutHandlers(): void {
       }
 
       try {
-        await fs.rm(join(getProfileLayoutImageDirectory(kind), id), { force: true })
+        await withProfileLayoutMetadataLock(async () => {
+          await fs.rm(join(getProfileLayoutImageDirectory(kind), id), { force: true })
+
+          try {
+            const store = await readProfileLayoutImageMetadataFile()
+            const metadata = store[PROFILE_LAYOUT_IMAGE_FOLDERS[kind]]
+
+            if (Object.prototype.hasOwnProperty.call(metadata, id)) {
+              delete metadata[id]
+              await writeProfileLayoutImageMetadataFile(store)
+            }
+          } catch (metadataError) {
+            console.warn('[profile-layouts] Could not remove the image details.', metadataError)
+          }
+        })
         return { status: 'removed' }
       } catch (error) {
         console.error('[profile-layouts] Could not remove the saved image.', error)

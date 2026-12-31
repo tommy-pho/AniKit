@@ -25,6 +25,7 @@ import { APPEARANCE_PREFERENCES_EVENT } from '../utils/themePreferences'
 import AppearanceSettings from './AppearanceSettings'
 import Button from './Button'
 import ColorPicker from './ColorPicker'
+import ProfileLayoutSettings from './ProfileLayoutSettings'
 import TagsSettings from './TagsSettings'
 import './SettingsView.css'
 
@@ -434,7 +435,8 @@ function SettingsView(): React.JSX.Element {
           Settings
         </h2>
         <p className="settings-view__subtitle">
-          Manage the link registry, appearance, and editor toolbar preferences.
+          Manage the link registry, appearance, Profile Layouts border colors, and editor toolbar
+          preferences.
         </p>
       </header>
 
@@ -448,6 +450,7 @@ function SettingsView(): React.JSX.Element {
       )}
 
       <AppearanceSettings />
+      <ProfileLayoutSettings />
 
       <section className="settings-view__panel" aria-labelledby="links-title">
         <div className="settings-view__panel-header">

@@ -17,8 +17,11 @@ import type { Link } from '../renderer/src/types/link'
 import type { PostExportResult } from '../renderer/src/types/postExport'
 import type { ProfileImagePickResult } from '../renderer/src/types/profile'
 import type {
+  ProfileLayoutImageDownloadResult,
   ProfileLayoutImageKind,
   ProfileLayoutImageListResult,
+  ProfileLayoutImageMetadata,
+  ProfileLayoutImageMetadataUpdateResult,
   ProfileLayoutImagePickResult,
   ProfileLayoutImageRemoveResult
 } from '../renderer/src/types/profileLayout'
@@ -43,6 +46,15 @@ export interface AnikitApi {
   pickProfileImage: () => Promise<ProfileImagePickResult>
   pickProfileLayoutImage: (kind: ProfileLayoutImageKind) => Promise<ProfileLayoutImagePickResult>
   listProfileLayoutImages: (kind: ProfileLayoutImageKind) => Promise<ProfileLayoutImageListResult>
+  updateProfileLayoutImageMetadata: (
+    kind: ProfileLayoutImageKind,
+    id: string,
+    metadata: ProfileLayoutImageMetadata
+  ) => Promise<ProfileLayoutImageMetadataUpdateResult>
+  downloadProfileLayoutImage: (
+    kind: ProfileLayoutImageKind,
+    id: string
+  ) => Promise<ProfileLayoutImageDownloadResult>
   removeProfileLayoutImage: (
     kind: ProfileLayoutImageKind,
     id: string
