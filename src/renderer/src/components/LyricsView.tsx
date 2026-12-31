@@ -10,7 +10,9 @@ import {
   countLyricsLines,
   detectLyricsLanguage,
   formatLyricsOutput,
+  getLyricsTranslationResponseError,
   getLyricsTranslation,
+  LYRICS_UNPARSEABLE_RESPONSE_ERROR,
   normalizeLyricsBlockText,
   parseLyricsTranslationOutput,
   parseLyricsStanzas
@@ -135,6 +137,8 @@ function LyricsView(): React.JSX.Element {
   const [translating, setTranslating] = useState(false)
   const [translationError, setTranslationError] = useState<string | null>(null)
   const [translationNotice, setTranslationNotice] = useState<TranslationNotice | null>(null)
+  const [rawTranslationResponse, setRawTranslationResponse] = useState<string | null>(null)
+  const [showRawTranslationResponse, setShowRawTranslationResponse] = useState(false)
 
   const stanzas = useMemo(() => parseLyricsStanzas(draft.source), [draft.source])
   const lyricsText = useMemo(() => stanzas.flatMap((stanza) => stanza.lines).join('\n'), [stanzas])
@@ -244,6 +248,8 @@ function LyricsView(): React.JSX.Element {
   const clearTranslationFeedback = (): void => {
     setTranslationError(null)
     setTranslationNotice(null)
+    setRawTranslationResponse(null)
+    setShowRawTranslationResponse(false)
   }
 
   const handleMetaChange = (field: MetaField, value: string): void => {
@@ -317,8 +323,10 @@ function LyricsView(): React.JSX.Element {
       const modelStanzas = parseLyricsTranslationOutput(result.text)
       if (modelStanzas.length === 0) {
         setTranslationError(
-          'The translation response did not contain any stanza blocks. Existing fields were left unchanged.'
+          getLyricsTranslationResponseError(result.text) ?? LYRICS_UNPARSEABLE_RESPONSE_ERROR
         )
+        setRawTranslationResponse(result.text)
+        setShowRawTranslationResponse(false)
         return
       }
 
@@ -362,6 +370,8 @@ function LyricsView(): React.JSX.Element {
         setTranslationError(
           'The translation response did not contain usable Romanization or English text. Existing fields were left unchanged.'
         )
+        setRawTranslationResponse(result.text)
+        setShowRawTranslationResponse(false)
         return
       }
 
@@ -529,6 +539,30 @@ function LyricsView(): React.JSX.Element {
             >
               {translationNotice.text}
             </p>
+          )}
+          {rawTranslationResponse !== null && (
+            <div className="lyrics-source__raw">
+              <Button
+                variant="secondary"
+                size="sm"
+                aria-expanded={showRawTranslationResponse}
+                aria-controls="lyrics-raw-translation-response"
+                onClick={() => setShowRawTranslationResponse((current) => !current)}
+              >
+                {showRawTranslationResponse ? 'Hide raw response' : 'Show raw response'}
+              </Button>
+              {showRawTranslationResponse && (
+                <pre
+                  id="lyrics-raw-translation-response"
+                  className="lyrics-source__raw-text"
+                  aria-label="Raw translation response"
+                  data-raw-translation-response="true"
+                  tabIndex={0}
+                >
+                  {rawTranslationResponse}
+                </pre>
+              )}
+            </div>
           )}
         </div>
 

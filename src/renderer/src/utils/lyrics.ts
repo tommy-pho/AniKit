@@ -9,11 +9,23 @@ import type {
 } from '../types/lyrics'
 
 const SECTION_LABEL_PATTERN = /^\s*\[[^\]]+\]\s*$/
-const SOURCE_LANGUAGE_HEADING_PATTERN = /^###\s+\[\s*Source language\s*:\s*([^\]]+?)\s*\]\s*$/i
-const ROMANIZATION_HEADING_PATTERN = /^###\s+Romanization\s*:?\s*$/i
-const ENGLISH_HEADING_PATTERN = /^###\s+English\s*:?\s*$/i
+const ATX_HEADING_PATTERN = /^\s*#{1,6}\s*(.*?)\s*#*\s*$/
+const BOLD_HEADING_PATTERN = /^\s*(?:\*\*|__)([\s\S]+?)(?:\*\*|__)\s*:?\s*$/
+const SOURCE_LANGUAGE_HEADING_PATTERN = /^(?:\[\s*)?Source language\s*:\s*([^\]]+?)\s*\]?\s*$/i
+const SOURCE_LANGUAGE_BRACKET_PREFIX_PATTERN = /^\[\s*Source language\s*:\s*[^\]]+\]\s*/i
+const SOURCE_LANGUAGE_PLAIN_PREFIX_PATTERN =
+  /^Source language\s*:\s*(?:Japanese|Korean|Chinese)(?:\s*\/\s*(?:Japanese|Korean|Chinese))*\s*/i
+const LANGUAGE_ONLY_PATTERN =
+  /^(?:Japanese|Korean|Chinese)(?:\s*\/\s*(?:Japanese|Korean|Chinese))*$/i
 const CODE_FENCE_OPEN_PATTERN = /^\s*(`{3,}|~{3,})(.*)$/
 const CODE_FENCE_CLOSE_PATTERN = /^\s*(`{3,}|~{3,})\s*$/
+
+export const LYRICS_UNPARSEABLE_RESPONSE_ERROR =
+  'The translation response could not be parsed. The raw response has been logged.'
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
 
 function countMatches(text: string, pattern: RegExp): number {
   return text.match(pattern)?.length ?? 0
@@ -110,6 +122,114 @@ export function getLyricsTranslation(
 
 type ModelBlockField = 'source' | 'romanization' | 'english'
 
+function stripOuterCodeFence(text: string): string {
+  const normalized = text.replace(/\r\n?/g, '\n')
+  const lines = normalized.split('\n')
+  let first = 0
+  let last = lines.length - 1
+
+  while (first < lines.length && lines[first].trim() === '') first += 1
+  while (last >= 0 && lines[last].trim() === '') last -= 1
+  if (first >= last) return normalized
+
+  const opening = lines[first].match(CODE_FENCE_OPEN_PATTERN)
+  const closing = lines[last].match(CODE_FENCE_CLOSE_PATTERN)
+  if (!opening || !closing) return normalized
+  if (opening[1][0] !== closing[1][0] || closing[1].length < opening[1].length) {
+    return normalized
+  }
+
+  return lines.slice(first + 1, last).join('\n')
+}
+
+function normalizeHeadingText(raw: string): string | null {
+  let text = raw.trim()
+  const bold = text.match(/^\*\*([\s\S]+?)\*\*$/) ?? text.match(/^__([\s\S]+?)__$/)
+  if (bold) text = bold[1].trim()
+  text = text.replace(/\s*:\s*$/u, '').trim()
+  return text === '' ? null : text
+}
+
+function getMarkdownHeadingText(line: string): string | null {
+  const trimmed = line.trim()
+  if (trimmed === '') return null
+
+  const atx = trimmed.match(ATX_HEADING_PATTERN)
+  if (atx) return normalizeHeadingText(atx[1])
+
+  const bold = trimmed.match(BOLD_HEADING_PATTERN)
+  if (bold) return normalizeHeadingText(bold[1])
+
+  return null
+}
+
+function stripSourceLanguagePrefix(text: string): string {
+  const bracketPrefix = text.match(SOURCE_LANGUAGE_BRACKET_PREFIX_PATTERN)
+  if (bracketPrefix) return text.slice(bracketPrefix[0].length).trim()
+
+  const plainPrefix = text.match(SOURCE_LANGUAGE_PLAIN_PREFIX_PATTERN)
+  if (plainPrefix) return text.slice(plainPrefix[0].length).trim()
+
+  return text
+}
+
+function getFieldHeading(text: string): ModelBlockField | null {
+  const remainder = stripSourceLanguagePrefix(text)
+    .replace(/\s*:\s*$/u, '')
+    .trim()
+  if (/^Romanization$/i.test(remainder)) return 'romanization'
+  if (/^English$/i.test(remainder)) return 'english'
+  return null
+}
+
+function getSourceLanguage(text: string): string | null {
+  const prefixed = text.match(SOURCE_LANGUAGE_HEADING_PATTERN)
+  if (prefixed) return prefixed[1].trim()
+
+  const bare = text
+    .trim()
+    .replace(/^\[(.*)\]$/u, '$1')
+    .trim()
+  return LANGUAGE_ONLY_PATTERN.test(bare) ? bare : null
+}
+
+function getLabelText(line: string, headingText: string | null): string | null {
+  if (headingText !== null && SECTION_LABEL_PATTERN.test(headingText)) {
+    return headingText.trim()
+  }
+  if (SECTION_LABEL_PATTERN.test(line)) return line.trim()
+  return null
+}
+
+function getResponseErrorText(error: unknown): string {
+  if (typeof error === 'string') {
+    return error.trim() || 'The AI Gateway returned an error.'
+  }
+  if (isRecord(error) && typeof error.message === 'string') {
+    return error.message.trim() || 'The AI Gateway returned an error.'
+  }
+  if (error === null || error === undefined) return 'The AI Gateway returned an error.'
+
+  try {
+    return JSON.stringify(error)
+  } catch {
+    return 'The AI Gateway returned an error.'
+  }
+}
+
+export function getLyricsTranslationResponseError(text: string): string | null {
+  const candidate = stripOuterCodeFence(text).trim()
+  if (!candidate.startsWith('{')) return null
+
+  try {
+    const parsed: unknown = JSON.parse(candidate)
+    if (!isRecord(parsed) || !('error' in parsed)) return null
+    return getResponseErrorText(parsed.error)
+  } catch {
+    return null
+  }
+}
+
 /**
  * Parses the engine response into stanza records without trusting the source
  * text to equal the user's input. The UI maps the Romanization and English
@@ -118,14 +238,18 @@ type ModelBlockField = 'source' | 'romanization' | 'english'
  */
 export function parseLyricsTranslationOutput(text: string): LyricsModelStanza[] {
   const stanzas: LyricsModelStanza[] = []
-  const lines = text.replace(/\r\n?/g, '\n').split('\n')
+  const stanzaStartLines: number[] = []
+  const lines = stripOuterCodeFence(text).split('\n')
   let pendingLabels: string[] = []
   let current: LyricsModelStanza | null = null
   let expectedField: ModelBlockField | null = null
   let fence: { character: string; length: number; field: ModelBlockField } | null = null
   let blockLines: string[] = []
+  let lastEnglishEndLine = -1
 
-  for (const line of lines) {
+  for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
+    const line = lines[lineIndex]
+
     if (fence) {
       const close = line.match(CODE_FENCE_CLOSE_PATTERN)
 
@@ -135,7 +259,10 @@ export function parseLyricsTranslationOutput(text: string): LyricsModelStanza[] 
         if (current) {
           if (fence.field === 'source') current.source = content
           else if (fence.field === 'romanization') current.romanization = content
-          else current.english = content
+          else {
+            current.english = content
+            lastEnglishEndLine = lineIndex
+          }
         }
 
         fence = null
@@ -151,36 +278,36 @@ export function parseLyricsTranslationOutput(text: string): LyricsModelStanza[] 
 
     if (trimmed === '') continue
 
-    if (SECTION_LABEL_PATTERN.test(line)) {
-      pendingLabels.push(trimmed)
-      continue
-    }
+    const headingText = getMarkdownHeadingText(line)
 
-    const sourceHeading = trimmed.match(SOURCE_LANGUAGE_HEADING_PATTERN)
-
-    if (sourceHeading) {
-      current = {
-        labels: pendingLabels,
-        language: sourceHeading[1].trim(),
-        source: '',
-        romanization: null,
-        english: null
+    if (headingText !== null) {
+      const field = getFieldHeading(headingText)
+      if (field !== null) {
+        expectedField = current ? field : null
+        if (!current) pendingLabels = []
+        continue
       }
-      stanzas.push(current)
-      pendingLabels = []
-      expectedField = 'source'
-      continue
+
+      const language = getSourceLanguage(headingText)
+      if (language !== null) {
+        current = {
+          labels: pendingLabels,
+          language,
+          source: '',
+          romanization: null,
+          english: null
+        }
+        stanzas.push(current)
+        stanzaStartLines.push(lineIndex)
+        pendingLabels = []
+        expectedField = 'source'
+        continue
+      }
     }
 
-    if (ROMANIZATION_HEADING_PATTERN.test(trimmed)) {
-      expectedField = current ? 'romanization' : null
-      if (!current) pendingLabels = []
-      continue
-    }
-
-    if (ENGLISH_HEADING_PATTERN.test(trimmed)) {
-      expectedField = current ? 'english' : null
-      if (!current) pendingLabels = []
+    const label = getLabelText(line, headingText)
+    if (label !== null) {
+      pendingLabels.push(label)
       continue
     }
 
@@ -202,6 +329,10 @@ export function parseLyricsTranslationOutput(text: string): LyricsModelStanza[] 
 
     pendingLabels = []
     expectedField = null
+  }
+
+  if (lastEnglishEndLine >= 0) {
+    return stanzas.filter((_stanza, index) => stanzaStartLines[index] <= lastEnglishEndLine)
   }
 
   return stanzas

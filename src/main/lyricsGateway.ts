@@ -3,6 +3,7 @@ import { promises as fs } from 'fs'
 import { join } from 'path'
 import { LYRICS_ENGINE_PROMPT } from './lyricsEnginePrompt'
 import { splitLyricsForGateway } from './lyricsBatching'
+import { parseLyricsTranslationOutput } from '../renderer/src/utils/lyrics'
 import {
   LYRICS_GATEWAY_DEFAULT_BASE_URL,
   LYRICS_GATEWAY_DEFAULT_MODEL,
@@ -22,6 +23,7 @@ const LYRICS_GATEWAY_KEY_FILE_NAME = 'ai-gateway-key.json'
 const REQUEST_TIMEOUT_MS = 300_000
 const REQUEST_RETRY_DELAY_MS = 2_000
 const MAX_REQUEST_ATTEMPTS = 2
+const DIAGNOSTIC_PREFIX_LENGTH = 400
 const REQUEST_BUSY_ERROR =
   'A request to the AI Gateway is already in progress. Please wait for it to finish.'
 const NO_API_KEY_ERROR = 'No API key is configured. Add one in Settings → Lyrics.'
@@ -285,6 +287,25 @@ function extractAssistantText(payload: unknown): string | null {
   return null
 }
 
+function extractGatewayPayloadError(payload: unknown): string | null {
+  if (!isRecord(payload) || !('error' in payload)) return null
+
+  const error = payload.error
+  if (typeof error === 'string') {
+    return error.trim() || 'The AI Gateway returned an error.'
+  }
+  if (isRecord(error) && typeof error.message === 'string') {
+    return error.message.trim() || 'The AI Gateway returned an error.'
+  }
+  if (error === null || error === undefined) return 'The AI Gateway returned an error.'
+
+  try {
+    return JSON.stringify(error)
+  } catch {
+    return 'The AI Gateway returned an error.'
+  }
+}
+
 function prepareGatewayRequest(settings: StoredGatewaySettings): GatewaySetup {
   if (settings.apiKey === '') return { ok: false, error: NO_API_KEY_ERROR }
 
@@ -378,7 +399,13 @@ async function fetchGatewayAttempt(
     }
 
     const text = extractAssistantText(payload)
-    if (text === null) return { ok: false, error: INVALID_RESPONSE_ERROR, retryable: false }
+    if (text === null) {
+      const payloadError = extractGatewayPayloadError(payload)
+      if (payloadError !== null) {
+        return { ok: false, error: payloadError, retryable: false }
+      }
+      return { ok: false, error: INVALID_RESPONSE_ERROR, retryable: false }
+    }
 
     return { ok: true, text }
   } finally {
@@ -474,7 +501,17 @@ export function registerLyricsGatewayHandlers(): void {
             texts.push(result.text)
           }
 
-          return { ok: true, text: texts.join('\n\n') }
+          const combinedText = texts.join('\n\n')
+          if (parseLyricsTranslationOutput(combinedText).length === 0) {
+            const prefix = combinedText.slice(0, DIAGNOSTIC_PREFIX_LENGTH)
+            const safePrefix =
+              settings.apiKey === '' ? prefix : prefix.split(settings.apiKey).join('[redacted]')
+            console.warn(
+              `[lyrics] Translation response could not be parsed. length=${combinedText.length} prefix=${JSON.stringify(safePrefix)}`
+            )
+          }
+
+          return { ok: true, text: combinedText }
         }
       )
     }
