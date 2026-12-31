@@ -23,6 +23,7 @@ import {
 } from '../utils/spoilerPreviewPreferences'
 import { APPEARANCE_PREFERENCES_EVENT } from '../utils/themePreferences'
 import AppearanceSettings from './AppearanceSettings'
+import AvatarSettings from './AvatarSettings'
 import Button from './Button'
 import ColorPicker from './ColorPicker'
 import ProfileLayoutSettings from './ProfileLayoutSettings'
@@ -435,8 +436,8 @@ function SettingsView(): React.JSX.Element {
           Settings
         </h2>
         <p className="settings-view__subtitle">
-          Manage the link registry, appearance, Profile Layouts border colors, and editor toolbar
-          preferences.
+          Manage the profile picture, appearance, Profile Layouts border colors, link registry, and
+          editor preferences.
         </p>
       </header>
 
@@ -450,6 +451,7 @@ function SettingsView(): React.JSX.Element {
       )}
 
       <AppearanceSettings />
+      <AvatarSettings />
       <ProfileLayoutSettings />
 
       <section className="settings-view__panel" aria-labelledby="links-title">

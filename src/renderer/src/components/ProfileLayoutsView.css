@@ -23,7 +23,7 @@
 .profile-layouts-view__title {
   margin: 0;
   color: var(--text-strong);
-  font-size: var(--font-size-lg);
+  font-size: var(--font-size-xl);
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-tight);
 }
@@ -60,7 +60,7 @@
 .profile-layouts__carousel-title {
   margin: 0;
   color: var(--text-strong);
-  font-size: var(--font-size-md);
+  font-size: var(--font-size-lg);
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-tight);
 }
@@ -205,7 +205,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: var(--space-3) var(--space-3) 0;
+  padding: var(--space-4) var(--space-4) 0;
 }
 
 .profile-layouts__icon-image {
@@ -219,7 +219,7 @@
 }
 
 .profile-layouts__bio-body {
-  padding: var(--space-3) var(--space-3) 0;
+  padding: var(--space-4) var(--space-4) 0;
 }
 
 .profile-layouts__bio-input {
@@ -253,7 +253,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-3);
+  padding: var(--space-4);
 }
 
 .profile-layouts__card-actions {
@@ -388,7 +388,7 @@
 
 .profile-layouts__card--highlight .profile-layouts__card-footer {
   flex: 0 0 auto;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-1) var(--space-4);
 }
 
 .profile-layouts__highlight-preview {
@@ -429,7 +429,7 @@
   gap: var(--space-2);
   min-width: 0;
   min-height: 0;
-  padding: 0 var(--space-3) var(--space-2);
+  padding: var(--space-2) var(--space-4) var(--space-1);
 }
 
 .profile-layouts__highlight-identity {
@@ -510,7 +510,7 @@
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
-  padding-top: var(--space-2);
+  padding-top: var(--space-3);
   border-top: var(--border-width) solid var(--border-subtle);
 }
 
@@ -640,7 +640,7 @@
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
-  padding: var(--space-3) var(--space-3) 0;
+  padding: var(--space-4) var(--space-4) 0;
 }
 
 .profile-layouts__card-title {

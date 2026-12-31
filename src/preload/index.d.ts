@@ -44,6 +44,7 @@ export interface AnikitApi {
   pickCatboxFile: () => Promise<CatboxPickResult>
   uploadCatboxFile: (input: CatboxUploadInput) => Promise<CatboxUploadResult>
   pickProfileImage: () => Promise<ProfileImagePickResult>
+  processProfileImage: (filePath: string) => Promise<ProfileImagePickResult>
   pickProfileLayoutImage: (kind: ProfileLayoutImageKind) => Promise<ProfileLayoutImagePickResult>
   listProfileLayoutImages: (kind: ProfileLayoutImageKind) => Promise<ProfileLayoutImageListResult>
   updateProfileLayoutImageMetadata: (

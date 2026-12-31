@@ -45,6 +45,7 @@ const CATBOX_UPLOAD_CHANNEL = 'catbox:upload'
 const INSTALLED_FONTS_CHANNEL = 'fonts:get-installed'
 const POST_EXPORT_CHANNEL = 'post:export'
 const PROFILE_PICK_IMAGE_CHANNEL = 'profile:pick-image'
+const PROFILE_PROCESS_IMAGE_CHANNEL = 'profile:process-image'
 const PROFILE_LAYOUT_PICK_IMAGE_CHANNEL = 'profile-layouts:pick-image'
 const PROFILE_LAYOUT_LIST_IMAGES_CHANNEL = 'profile-layouts:list-images'
 const PROFILE_LAYOUT_UPDATE_IMAGE_METADATA_CHANNEL = 'profile-layouts:update-image-metadata'
@@ -89,6 +90,8 @@ const api = {
     ipcRenderer.invoke(CATBOX_UPLOAD_CHANNEL, input),
   pickProfileImage: (): Promise<ProfileImagePickResult> =>
     ipcRenderer.invoke(PROFILE_PICK_IMAGE_CHANNEL),
+  processProfileImage: (filePath: string): Promise<ProfileImagePickResult> =>
+    ipcRenderer.invoke(PROFILE_PROCESS_IMAGE_CHANNEL, filePath),
   pickProfileLayoutImage: (kind: ProfileLayoutImageKind): Promise<ProfileLayoutImagePickResult> =>
     ipcRenderer.invoke(PROFILE_LAYOUT_PICK_IMAGE_CHANNEL, kind),
   listProfileLayoutImages: (kind: ProfileLayoutImageKind): Promise<ProfileLayoutImageListResult> =>
