@@ -372,6 +372,7 @@
 
 .profile-layouts__card--highlight {
   width: 20rem;
+  height: 24rem;
   transition:
     transform var(--transition-fast),
     border-color var(--transition-fast),
@@ -385,14 +386,23 @@
   transform: translateY(-2px);
 }
 
+.profile-layouts__card--highlight .profile-layouts__card-footer {
+  flex: 0 0 auto;
+  padding: var(--space-2) var(--space-3);
+}
+
 .profile-layouts__highlight-preview {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .profile-layouts__highlight-banner {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
   width: 100%;
@@ -414,14 +424,17 @@
 
 .profile-layouts__highlight-body {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-width: 0;
-  padding: 0 var(--space-3) var(--space-3);
+  min-height: 0;
+  padding: 0 var(--space-3) var(--space-2);
 }
 
 .profile-layouts__highlight-identity {
   display: flex;
+  flex: 0 0 auto;
   align-items: flex-start;
   gap: var(--space-3);
   min-width: 0;
@@ -462,10 +475,15 @@
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
-  padding-top: var(--space-2);
+  padding-top: var(--space-1);
 }
 
 .profile-layouts__highlight-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
   margin: 0;
   overflow-wrap: anywhere;
   color: var(--text-strong);
@@ -475,6 +493,11 @@
 }
 
 .profile-layouts__highlight-description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+  overflow: hidden;
   margin: 0;
   overflow-wrap: anywhere;
   color: var(--text-muted);
@@ -487,33 +510,38 @@
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
-  padding-top: var(--space-3);
+  padding-top: var(--space-2);
   border-top: var(--border-width) solid var(--border-subtle);
 }
 
-.profile-layouts__highlight-bio-title {
-  margin: 0;
-  overflow-wrap: anywhere;
-  color: var(--text-strong);
+.profile-layouts__highlight-bio-preview {
+  display: flex;
+  width: 100%;
+  height: calc(1.35em * 4);
+  max-height: calc(1.35em * 4);
+  overflow: hidden;
   font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-  line-height: var(--line-height-normal);
-}
-
-.profile-layouts__highlight-bio-description {
-  margin: 0;
-  overflow-wrap: anywhere;
-  color: var(--text-muted);
-  font-size: var(--font-size-xs);
-  line-height: var(--line-height-normal);
+  line-height: 1.35;
+  -webkit-mask-image: linear-gradient(to bottom, black 0%, black 68%, transparent 100%);
+  mask-image: linear-gradient(to bottom, black 0%, black 68%, transparent 100%);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
 }
 
 .profile-layouts__highlight-bio-text {
+  display: -webkit-box;
+  width: 100%;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
   margin: 0;
+  overflow: hidden;
   overflow-wrap: anywhere;
   color: var(--text-default);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
+  font-size: inherit;
+  line-height: inherit;
   white-space: pre-wrap;
 }
 
@@ -568,6 +596,37 @@
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
+}
+
+.profile-layouts__highlight-editor-bio {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius);
+  background-color: var(--surface-canvas);
+}
+
+.profile-layouts__highlight-editor-bio-label {
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-tight);
+  line-height: var(--line-height-tight);
+  text-transform: uppercase;
+}
+
+.profile-layouts__highlight-editor-bio-text {
+  max-height: 12rem;
+  margin: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  color: var(--text-default);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+  white-space: pre-wrap;
 }
 
 .profile-layouts__highlight-editor-actions {

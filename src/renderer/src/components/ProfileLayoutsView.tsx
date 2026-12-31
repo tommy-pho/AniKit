@@ -5,6 +5,7 @@ import type {
   ProfileLayoutImage,
   ProfileLayoutImageKind
 } from '../types/profileLayout'
+import { getBioPreviewText } from '../utils/bioPreview'
 import { copyTextToClipboard } from '../utils/clipboard'
 import {
   createProfileLayoutBio,
@@ -489,8 +490,7 @@ function HighlightPreview({
   const title = highlight.title.trim()
   const description = highlight.description.trim()
   const hasIdentity = icon !== undefined || title !== '' || description !== ''
-  const bioTitle = bio?.title.trim() ?? ''
-  const bioDescription = bio?.description.trim() ?? ''
+  const bioPreviewText = bio ? getBioPreviewText(bio.text) : ''
 
   return (
     <div className="profile-layouts__highlight-preview">
@@ -532,19 +532,15 @@ function HighlightPreview({
 
         <div className="profile-layouts__highlight-bio">
           {bio ? (
-            <>
-              {bioTitle !== '' && (
-                <p className="profile-layouts__highlight-bio-title">{bioTitle}</p>
-              )}
-              {bioDescription !== '' && (
-                <p className="profile-layouts__highlight-bio-description">{bioDescription}</p>
-              )}
-              {bio.text.trim() !== '' ? (
-                <p className="profile-layouts__highlight-bio-text">{bio.text}</p>
-              ) : (
-                <p className="profile-layouts__highlight-missing">Empty bio description.</p>
-              )}
-            </>
+            bio.text.trim() === '' ? (
+              <p className="profile-layouts__highlight-missing">Empty bio description.</p>
+            ) : bioPreviewText === '' ? (
+              <p className="profile-layouts__highlight-missing">No text preview.</p>
+            ) : (
+              <div className="profile-layouts__highlight-bio-preview">
+                <p className="profile-layouts__highlight-bio-text">{bioPreviewText}</p>
+              </div>
+            )
           ) : (
             <p className="profile-layouts__highlight-missing">No bio selected.</p>
           )}
@@ -563,6 +559,8 @@ function HighlightEditor({
   onSave,
   onCancel
 }: HighlightEditorProps): React.JSX.Element {
+  const selectedBio = draft.bioId === null ? undefined : bios.find((bio) => bio.id === draft.bioId)
+
   return (
     <form
       className="profile-layouts__highlight-editor"
@@ -700,6 +698,17 @@ function HighlightEditor({
           </select>
         </div>
       </div>
+
+      {selectedBio && (
+        <div className="profile-layouts__highlight-editor-bio">
+          <span className="profile-layouts__highlight-editor-bio-label">
+            Selected bio — full text
+          </span>
+          <p className="profile-layouts__highlight-editor-bio-text">
+            {selectedBio.text.trim() !== '' ? selectedBio.text : 'Empty bio description.'}
+          </p>
+        </div>
+      )}
 
       <div className="profile-layouts__highlight-editor-actions">
         <Button type="submit" variant="primary" size="sm">
