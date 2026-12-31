@@ -26,6 +26,18 @@ import type {
   ProfileLayoutImagePickResult,
   ProfileLayoutImageRemoveResult
 } from '../renderer/src/types/profileLayout'
+import {
+  LYRICS_GET_GATEWAY_SETTINGS_CHANNEL,
+  LYRICS_REMOVE_GATEWAY_KEY_CHANNEL,
+  LYRICS_SAVE_GATEWAY_SETTINGS_CHANNEL,
+  LYRICS_TEST_GATEWAY_CONNECTION_CHANNEL,
+  LYRICS_TRANSLATE_CHANNEL,
+  type LyricsGatewaySaveInput,
+  type LyricsGatewaySettingsResult,
+  type LyricsGatewayTestResult,
+  type LyricsTranslateInput,
+  type LyricsTranslateResult
+} from '../renderer/src/types/lyricsGateway'
 
 const BLOCKS_READ_CHANNEL = 'blocks:read'
 const BLOCKS_WRITE_CHANNEL = 'blocks:write'
@@ -112,6 +124,18 @@ const api = {
     id: string
   ): Promise<ProfileLayoutImageRemoveResult> =>
     ipcRenderer.invoke(PROFILE_LAYOUT_REMOVE_IMAGE_CHANNEL, kind, id),
+  getLyricsGatewaySettings: (): Promise<LyricsGatewaySettingsResult> =>
+    ipcRenderer.invoke(LYRICS_GET_GATEWAY_SETTINGS_CHANNEL),
+  saveLyricsGatewaySettings: (
+    input: LyricsGatewaySaveInput
+  ): Promise<LyricsGatewaySettingsResult> =>
+    ipcRenderer.invoke(LYRICS_SAVE_GATEWAY_SETTINGS_CHANNEL, input),
+  removeLyricsGatewayKey: (): Promise<LyricsGatewaySettingsResult> =>
+    ipcRenderer.invoke(LYRICS_REMOVE_GATEWAY_KEY_CHANNEL),
+  testLyricsGatewayConnection: (): Promise<LyricsGatewayTestResult> =>
+    ipcRenderer.invoke(LYRICS_TEST_GATEWAY_CONNECTION_CHANNEL),
+  translateLyrics: (input: LyricsTranslateInput): Promise<LyricsTranslateResult> =>
+    ipcRenderer.invoke(LYRICS_TRANSLATE_CHANNEL, input),
   getPathForFile: (file: File): string => webUtils.getPathForFile(file),
   getInstalledFonts: (): Promise<string[]> => ipcRenderer.invoke(INSTALLED_FONTS_CHANNEL)
 }

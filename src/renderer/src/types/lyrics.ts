@@ -42,3 +42,11 @@ export interface LyricsOutputInput {
   stanzas: LyricsStanza[]
   translations: LyricsTranslations
 }
+
+export interface LyricsModelStanza {
+  labels: string[]
+  language: string
+  source: string
+  romanization: string | null
+  english: string | null
+}

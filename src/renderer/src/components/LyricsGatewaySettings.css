@@ -1,0 +1,71 @@
+.lyrics-gateway-settings__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.lyrics-gateway-settings__fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-4);
+}
+
+.lyrics-gateway-settings__field--wide {
+  grid-column: 1 / -1;
+}
+
+.lyrics-gateway-settings__key-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.lyrics-gateway-settings__key-status {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+}
+
+.lyrics-gateway-settings__key-status[data-has-key='set'] {
+  color: var(--accent-foreground);
+}
+
+.lyrics-gateway-settings__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.lyrics-gateway-settings__notice {
+  margin: 0;
+}
+
+.lyrics-gateway-settings__notice--success {
+  color: var(--accent-foreground);
+}
+
+.lyrics-gateway-settings__notice--error {
+  color: var(--feedback-error);
+}
+
+.lyrics-gateway-settings__note {
+  margin: 0;
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius);
+  background-color: var(--surface-muted);
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-normal);
+}
+
+@media (max-width: 640px) {
+  .lyrics-gateway-settings__fields {
+    grid-template-columns: 1fr;
+  }
+}

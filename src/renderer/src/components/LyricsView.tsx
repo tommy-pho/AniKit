@@ -12,6 +12,7 @@ import {
   formatLyricsOutput,
   getLyricsTranslation,
   normalizeLyricsBlockText,
+  parseLyricsTranslationOutput,
   parseLyricsStanzas
 } from '../utils/lyrics'
 import { loadLyricsDraft, saveLyricsDraft } from '../utils/lyricsDraft'
@@ -25,6 +26,7 @@ const COPY_ERROR = 'Could not copy to the clipboard. Please try again.'
 
 type TranslationField = 'romanization' | 'english'
 type MetaField = 'title' | 'artist'
+type TranslationNotice = { kind: 'success' | 'warning'; text: string }
 
 function getLineCountLabel(count: number): string {
   return `${count} ${count === 1 ? 'line' : 'lines'}`
@@ -124,6 +126,15 @@ function LyricsView(): React.JSX.Element {
   const copyTimerRef = useRef<number | null>(null)
   const copyRequestRef = useRef(0)
   const draftRef = useRef(draft)
+  const mountedRef = useRef(true)
+  const translatingRef = useRef(false)
+  const [gatewayKeyState, setGatewayKeyState] = useState<'checking' | 'set' | 'unset' | 'error'>(
+    'checking'
+  )
+  const [gatewayCheckError, setGatewayCheckError] = useState<string | null>(null)
+  const [translating, setTranslating] = useState(false)
+  const [translationError, setTranslationError] = useState<string | null>(null)
+  const [translationNotice, setTranslationNotice] = useState<TranslationNotice | null>(null)
 
   const stanzas = useMemo(() => parseLyricsStanzas(draft.source), [draft.source])
   const lyricsText = useMemo(() => stanzas.flatMap((stanza) => stanza.lines).join('\n'), [stanzas])
@@ -140,14 +151,56 @@ function LyricsView(): React.JSX.Element {
     [detection.language, draft.title, draft.artist, draft.translations, stanzas]
   )
   const hasStanzas = stanzas.length > 0
+  const translationHint =
+    gatewayKeyState === 'checking'
+      ? 'Checking for a saved API key…'
+      : gatewayKeyState === 'set'
+        ? hasStanzas
+          ? 'Uses the saved model and Base URL from Settings → Lyrics.'
+          : 'Paste lyrics to enable translation.'
+        : gatewayKeyState === 'error'
+          ? 'Manual mode is still available.'
+          : 'Manual mode. Add a Token Pass API key in Settings → Lyrics to enable translation.'
 
   useEffect(() => {
+    mountedRef.current = true
+
     return () => {
+      mountedRef.current = false
       copyRequestRef.current += 1
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current)
         copyTimerRef.current = null
       }
+    }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+
+    void window.api
+      .getLyricsGatewaySettings()
+      .then((result) => {
+        if (cancelled) return
+
+        if (result.ok) {
+          setGatewayKeyState(result.settings.hasKey ? 'set' : 'unset')
+          setGatewayCheckError(null)
+        } else {
+          setGatewayKeyState('error')
+          setGatewayCheckError(result.error)
+        }
+      })
+      .catch(() => {
+        if (cancelled) return
+        setGatewayKeyState('error')
+        setGatewayCheckError(
+          'Could not check the saved API key. Manual editing is still available.'
+        )
+      })
+
+    return () => {
+      cancelled = true
     }
   }, [])
 
@@ -188,6 +241,11 @@ function LyricsView(): React.JSX.Element {
     setDraftSaveError(saveLyricsDraft(nextDraft) ? null : DRAFT_SAVE_ERROR)
   }
 
+  const clearTranslationFeedback = (): void => {
+    setTranslationError(null)
+    setTranslationNotice(null)
+  }
+
   const handleMetaChange = (field: MetaField, value: string): void => {
     const current = draftRef.current
     commitDraft(field === 'title' ? { ...current, title: value } : { ...current, artist: value })
@@ -197,6 +255,8 @@ function LyricsView(): React.JSX.Element {
     const current = draftRef.current
     const nextStanzas = parseLyricsStanzas(value)
     const nextTranslations: LyricsDraft['translations'] = {}
+
+    clearTranslationFeedback()
 
     nextStanzas.forEach((_, index) => {
       const key = String(index)
@@ -211,6 +271,7 @@ function LyricsView(): React.JSX.Element {
     const current = draftRef.current
     const key = String(index)
     const existing = getLyricsTranslation(current.translations, index)
+    clearTranslationFeedback()
     commitDraft({
       ...current,
       translations: {
@@ -220,6 +281,130 @@ function LyricsView(): React.JSX.Element {
     })
   }
 
+  const handleTranslate = async (): Promise<void> => {
+    if (translatingRef.current || gatewayKeyState !== 'set' || stanzas.length === 0) return
+
+    translatingRef.current = true
+    setTranslating(true)
+    clearTranslationFeedback()
+
+    const requestedSource = draftRef.current.source
+    const requestedStanzas = stanzas
+    const requestedLanguage = detection.language
+
+    try {
+      const result = await window.api.translateLyrics({
+        source: requestedSource,
+        title: draftRef.current.title.trim() || undefined,
+        artist: draftRef.current.artist.trim() || undefined,
+        language: requestedLanguage
+      })
+
+      if (!mountedRef.current) return
+      if (!result.ok) {
+        setTranslationError(result.error)
+        return
+      }
+
+      const current = draftRef.current
+      if (current.source !== requestedSource) {
+        setTranslationError(
+          'The lyrics changed while the translation was running, so no fields were updated. Run Translate again.'
+        )
+        return
+      }
+
+      const modelStanzas = parseLyricsTranslationOutput(result.text)
+      if (modelStanzas.length === 0) {
+        setTranslationError(
+          'The translation response did not contain any stanza blocks. Existing fields were left unchanged.'
+        )
+        return
+      }
+
+      const usableCount = Math.min(modelStanzas.length, requestedStanzas.length)
+      const nextTranslations: LyricsDraft['translations'] = { ...current.translations }
+      const mismatchedStanzaNames: string[] = []
+      let filledStanzas = 0
+      let missingBlocks = 0
+
+      for (let index = 0; index < usableCount; index += 1) {
+        const modelStanza = modelStanzas[index]
+        const existing = getLyricsTranslation(current.translations, index)
+        const next = { ...existing }
+        let changed = false
+
+        if (modelStanza.romanization === null || modelStanza.romanization.trim() === '') {
+          missingBlocks += 1
+        } else {
+          next.romanization = modelStanza.romanization
+          changed = true
+        }
+
+        if (modelStanza.english === null || modelStanza.english.trim() === '') {
+          missingBlocks += 1
+        } else {
+          next.english = modelStanza.english
+          changed = true
+        }
+
+        if (!changed) continue
+
+        nextTranslations[String(index)] = next
+        filledStanzas += 1
+
+        if (getMismatchNotice(index, requestedStanzas[index], next)) {
+          mismatchedStanzaNames.push(getStanzaName(index, requestedStanzas[index]))
+        }
+      }
+
+      if (filledStanzas === 0) {
+        setTranslationError(
+          'The translation response did not contain usable Romanization or English text. Existing fields were left unchanged.'
+        )
+        return
+      }
+
+      commitDraft({ ...current, translations: nextTranslations })
+
+      const warnings: string[] = []
+      if (modelStanzas.length !== requestedStanzas.length) {
+        warnings.push(
+          `The response returned ${modelStanzas.length} stanza${modelStanzas.length === 1 ? '' : 's'} for ${requestedStanzas.length} source stanza${requestedStanzas.length === 1 ? '' : 's'}.`
+        )
+      }
+      if (missingBlocks > 0) {
+        warnings.push(
+          `${missingBlocks} Romanization or English block${missingBlocks === 1 ? '' : 's'} ${missingBlocks === 1 ? 'was' : 'were'} missing or empty and skipped.`
+        )
+      }
+      if (mismatchedStanzaNames.length > 0) {
+        warnings.push(
+          `Line counts still differ in ${mismatchedStanzaNames.join(', ')}. Check those stanza alerts.`
+        )
+      }
+
+      if (warnings.length > 0) {
+        setTranslationNotice({
+          kind: 'warning',
+          text: `Translation applied with warnings. ${warnings.join(' ')}`
+        })
+      } else {
+        setTranslationNotice({
+          kind: 'success',
+          text: `Filled Romanization and English for ${filledStanzas} stanza${filledStanzas === 1 ? '' : 's'}.`
+        })
+      }
+    } catch {
+      if (mountedRef.current) {
+        setTranslationError('Translation failed. Please try again.')
+      }
+    } finally {
+      translatingRef.current = false
+      if (mountedRef.current) setTranslating(false)
+    }
+  }
+
   return (
     <section className="lyrics-view" aria-labelledby="lyrics-title">
       <header className="lyrics-view__header">
@@ -227,8 +412,9 @@ function LyricsView(): React.JSX.Element {
           Lyrics
         </h2>
         <p className="lyrics-view__subtitle">
-          Build aligned Source, Romanization, and English lyric blocks. The workspace is local and
-          manual: AniKit does not translate, romanize, search for lyrics, or call a network service.
+          Build aligned Source, Romanization, and English lyric blocks. Manual editing always works;
+          optional DeepSeek translation sends lyrics to the configured Vercel AI Gateway only when
+          you click Translate.
         </p>
       </header>
 
@@ -303,6 +489,49 @@ function LyricsView(): React.JSX.Element {
           />
         </label>
 
+        <div
+          className="lyrics-source__translate"
+          data-gateway-key={gatewayKeyState}
+          data-translating={translating ? 'true' : 'false'}
+        >
+          <div className="lyrics-source__translate-row">
+            <Button
+              variant="primary"
+              size="md"
+              loading={translating}
+              disabled={gatewayKeyState !== 'set' || !hasStanzas || translating}
+              onClick={() => void handleTranslate()}
+            >
+              Translate with DeepSeek
+            </Button>
+            <p className="lyrics-source__translate-hint">{translationHint}</p>
+          </div>
+          {gatewayCheckError && (
+            <p
+              className="lyrics-source__translate-message lyrics-source__translate-message--error"
+              role="alert"
+            >
+              {gatewayCheckError}
+            </p>
+          )}
+          {translationError && (
+            <p
+              className="lyrics-source__translate-message lyrics-source__translate-message--error"
+              role="alert"
+            >
+              {translationError}
+            </p>
+          )}
+          {translationNotice && (
+            <p
+              className={`lyrics-source__translate-message lyrics-source__translate-message--${translationNotice.kind}`}
+              role={translationNotice.kind === 'warning' ? 'alert' : 'status'}
+            >
+              {translationNotice.text}
+            </p>
+          )}
+        </div>
+
         <div className="lyrics-detection">
           <p
             className="lyrics-detection__main"
@@ -326,8 +555,8 @@ function LyricsView(): React.JSX.Element {
               Stanza alignment
             </h3>
             <p className="lyrics-view__section-description">
-              Fill Romanization and English manually, one line per source line. Mismatch warnings
-              never block copying.
+              Fill Romanization and English manually or use Translate with DeepSeek, one line per
+              source line. Mismatch warnings never block copying.
             </p>
           </div>
         </div>
@@ -487,9 +716,7 @@ function LyricsView(): React.JSX.Element {
         </div>
 
         {formattedOutput === '' ? (
-          <p className="lyrics-output__empty">
-            Paste lyrics above to build the formatted output. Nothing is sent anywhere.
-          </p>
+          <p className="lyrics-output__empty">Paste lyrics above to build the formatted output.</p>
         ) : (
           <pre
             id="lyrics-formatted-output"

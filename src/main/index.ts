@@ -13,6 +13,7 @@ import {
   parseBackup,
   summarizeBackup
 } from './backupSchema'
+import { registerLyricsGatewayHandlers } from './lyricsGateway'
 import { BLOCK_CATEGORIES, type ContentBlock } from '../renderer/src/types/block'
 import type {
   BackupData,
@@ -1623,6 +1624,7 @@ app.whenReady().then(() => {
   registerFontHandlers()
   registerProfileHandlers()
   registerProfileLayoutHandlers()
+  registerLyricsGatewayHandlers()
 
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.anikit.app')

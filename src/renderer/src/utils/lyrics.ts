@@ -1,6 +1,7 @@
 import type {
   LyricsLanguage,
   LyricsLanguageDetection,
+  LyricsModelStanza,
   LyricsOutputInput,
   LyricsStanza,
   LyricsTranslation,
@@ -8,6 +9,11 @@ import type {
 } from '../types/lyrics'
 
 const SECTION_LABEL_PATTERN = /^\s*\[[^\]]+\]\s*$/
+const SOURCE_LANGUAGE_HEADING_PATTERN = /^###\s+\[\s*Source language\s*:\s*([^\]]+?)\s*\]\s*$/i
+const ROMANIZATION_HEADING_PATTERN = /^###\s+Romanization\s*:?\s*$/i
+const ENGLISH_HEADING_PATTERN = /^###\s+English\s*:?\s*$/i
+const CODE_FENCE_OPEN_PATTERN = /^\s*(`{3,}|~{3,})(.*)$/
+const CODE_FENCE_CLOSE_PATTERN = /^\s*(`{3,}|~{3,})\s*$/
 
 function countMatches(text: string, pattern: RegExp): number {
   return text.match(pattern)?.length ?? 0
@@ -100,6 +106,105 @@ export function getLyricsTranslation(
   index: number
 ): LyricsTranslation {
   return translations[String(index)] ?? { romanization: '', english: '' }
+}
+
+type ModelBlockField = 'source' | 'romanization' | 'english'
+
+/**
+ * Parses the engine response into stanza records without trusting the source
+ * text to equal the user's input. The UI maps the Romanization and English
+ * values back by stanza index. Headings inside code blocks are content, not
+ * section markers, and fences may be longer than three backticks.
+ */
+export function parseLyricsTranslationOutput(text: string): LyricsModelStanza[] {
+  const stanzas: LyricsModelStanza[] = []
+  const lines = text.replace(/\r\n?/g, '\n').split('\n')
+  let pendingLabels: string[] = []
+  let current: LyricsModelStanza | null = null
+  let expectedField: ModelBlockField | null = null
+  let fence: { character: string; length: number; field: ModelBlockField } | null = null
+  let blockLines: string[] = []
+
+  for (const line of lines) {
+    if (fence) {
+      const close = line.match(CODE_FENCE_CLOSE_PATTERN)
+
+      if (close && close[1][0] === fence.character && close[1].length >= fence.length) {
+        const content = normalizeLyricsBlockText(blockLines.join('\n'))
+
+        if (current) {
+          if (fence.field === 'source') current.source = content
+          else if (fence.field === 'romanization') current.romanization = content
+          else current.english = content
+        }
+
+        fence = null
+        blockLines = []
+      } else {
+        blockLines.push(line)
+      }
+
+      continue
+    }
+
+    const trimmed = line.trim()
+
+    if (trimmed === '') continue
+
+    if (SECTION_LABEL_PATTERN.test(line)) {
+      pendingLabels.push(trimmed)
+      continue
+    }
+
+    const sourceHeading = trimmed.match(SOURCE_LANGUAGE_HEADING_PATTERN)
+
+    if (sourceHeading) {
+      current = {
+        labels: pendingLabels,
+        language: sourceHeading[1].trim(),
+        source: '',
+        romanization: null,
+        english: null
+      }
+      stanzas.push(current)
+      pendingLabels = []
+      expectedField = 'source'
+      continue
+    }
+
+    if (ROMANIZATION_HEADING_PATTERN.test(trimmed)) {
+      expectedField = current ? 'romanization' : null
+      if (!current) pendingLabels = []
+      continue
+    }
+
+    if (ENGLISH_HEADING_PATTERN.test(trimmed)) {
+      expectedField = current ? 'english' : null
+      if (!current) pendingLabels = []
+      continue
+    }
+
+    const fenceOpen = line.match(CODE_FENCE_OPEN_PATTERN)
+
+    if (fenceOpen) {
+      if (current && expectedField) {
+        fence = {
+          character: fenceOpen[1][0],
+          length: fenceOpen[1].length,
+          field: expectedField
+        }
+        blockLines = []
+        expectedField = null
+      }
+
+      continue
+    }
+
+    pendingLabels = []
+    expectedField = null
+  }
+
+  return stanzas
 }
 
 function getCodeFence(content: string): string {

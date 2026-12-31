@@ -25,6 +25,13 @@ import type {
   ProfileLayoutImagePickResult,
   ProfileLayoutImageRemoveResult
 } from '../renderer/src/types/profileLayout'
+import type {
+  LyricsGatewaySaveInput,
+  LyricsGatewaySettingsResult,
+  LyricsGatewayTestResult,
+  LyricsTranslateInput,
+  LyricsTranslateResult
+} from '../renderer/src/types/lyricsGateway'
 
 export interface AnikitApi {
   readBlocks: () => Promise<ContentBlock[]>
@@ -60,6 +67,11 @@ export interface AnikitApi {
     kind: ProfileLayoutImageKind,
     id: string
   ) => Promise<ProfileLayoutImageRemoveResult>
+  getLyricsGatewaySettings: () => Promise<LyricsGatewaySettingsResult>
+  saveLyricsGatewaySettings: (input: LyricsGatewaySaveInput) => Promise<LyricsGatewaySettingsResult>
+  removeLyricsGatewayKey: () => Promise<LyricsGatewaySettingsResult>
+  testLyricsGatewayConnection: () => Promise<LyricsGatewayTestResult>
+  translateLyrics: (input: LyricsTranslateInput) => Promise<LyricsTranslateResult>
   getPathForFile: (file: File) => string
   getInstalledFonts: () => Promise<string[]>
 }

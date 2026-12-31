@@ -167,6 +167,50 @@
   cursor: not-allowed;
 }
 
+.lyrics-source__translate {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.lyrics-source__translate-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.lyrics-source__translate-hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-normal);
+  overflow-wrap: anywhere;
+}
+
+.lyrics-source__translate-message {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius);
+  background-color: var(--surface-muted);
+  color: var(--text-default);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-normal);
+  overflow-wrap: anywhere;
+}
+
+.lyrics-source__translate-message--error,
+.lyrics-source__translate-message--warning {
+  color: var(--feedback-error);
+}
+
+.lyrics-source__translate-message--success {
+  color: var(--accent-foreground);
+}
+
 .lyrics-detection {
   display: flex;
   flex-wrap: wrap;

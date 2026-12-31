@@ -26,6 +26,7 @@ import AppearanceSettings from './AppearanceSettings'
 import AvatarSettings from './AvatarSettings'
 import Button from './Button'
 import ColorPicker from './ColorPicker'
+import LyricsGatewaySettings from './LyricsGatewaySettings'
 import ProfileLayoutSettings from './ProfileLayoutSettings'
 import TagsSettings from './TagsSettings'
 import './SettingsView.css'
@@ -436,8 +437,8 @@ function SettingsView(): React.JSX.Element {
           Settings
         </h2>
         <p className="settings-view__subtitle">
-          Manage the profile picture, appearance, Profile Layouts border colors, link registry, and
-          editor preferences.
+          Manage the profile picture, appearance, Profile Layouts border colors, Lyrics translation,
+          link registry, and editor preferences.
         </p>
       </header>
 
@@ -453,6 +454,7 @@ function SettingsView(): React.JSX.Element {
       <AppearanceSettings />
       <AvatarSettings />
       <ProfileLayoutSettings />
+      <LyricsGatewaySettings />
 
       <section className="settings-view__panel" aria-labelledby="links-title">
         <div className="settings-view__panel-header">
