@@ -9,13 +9,15 @@ import { copyTextToClipboard } from '../utils/clipboard'
 import {
   countLyricsLines,
   detectLyricsLanguage,
+  fillLyricsTranslationsFromModel,
   formatLyricsOutput,
   getLyricsTranslationResponseError,
   getLyricsTranslation,
   LYRICS_UNPARSEABLE_RESPONSE_ERROR,
   normalizeLyricsBlockText,
   parseLyricsTranslationOutput,
-  parseLyricsStanzas
+  parseLyricsStanzas,
+  type LyricsModelFillResult
 } from '../utils/lyrics'
 import { loadLyricsDraft, saveLyricsDraft } from '../utils/lyricsDraft'
 import Button from './Button'
@@ -32,6 +34,10 @@ type TranslationNotice = { kind: 'success' | 'warning'; text: string }
 
 function getLineCountLabel(count: number): string {
   return `${count} ${count === 1 ? 'line' : 'lines'}`
+}
+
+function getStanzaCountLabel(count: number): string {
+  return `${count} ${count === 1 ? 'stanza' : 'stanzas'}`
 }
 
 function getStanzaName(index: number, stanza: LyricsStanza): string {
@@ -60,6 +66,19 @@ function getMismatchNotice(
 
   if (mismatches.length === 0) return null
   return `${getStanzaName(index, stanza)}: ${mismatches.join('; ')}.`
+}
+
+function getAlignmentTotalsMessage(result: LyricsModelFillResult): string {
+  const sourceSummary = `Source has ${getStanzaCountLabel(result.sourceStanzaCount)} / ${getLineCountLabel(result.sourceLineTotal)}`
+  const responseSummary = `response has ${getStanzaCountLabel(result.responseStanzaCount)}`
+  const romanizationTotal = result.romanization.responseLineTotal
+  const englishTotal = result.english.responseLineTotal
+
+  if (romanizationTotal === englishTotal) {
+    return `${sourceSummary}; ${responseSummary} / ${getLineCountLabel(romanizationTotal)}.`
+  }
+
+  return `${sourceSummary}; ${responseSummary} / ${romanizationTotal} Romanization ${romanizationTotal === 1 ? 'line' : 'lines'} and ${englishTotal} English ${englishTotal === 1 ? 'line' : 'lines'}.`
 }
 
 function getDetectionDetail(detection: LyricsLanguageDetection): string {
@@ -330,43 +349,13 @@ function LyricsView(): React.JSX.Element {
         return
       }
 
-      const usableCount = Math.min(modelStanzas.length, requestedStanzas.length)
-      const nextTranslations: LyricsDraft['translations'] = { ...current.translations }
-      const mismatchedStanzaNames: string[] = []
-      let filledStanzas = 0
-      let missingBlocks = 0
+      const fill = fillLyricsTranslationsFromModel(
+        requestedStanzas,
+        modelStanzas,
+        current.translations
+      )
 
-      for (let index = 0; index < usableCount; index += 1) {
-        const modelStanza = modelStanzas[index]
-        const existing = getLyricsTranslation(current.translations, index)
-        const next = { ...existing }
-        let changed = false
-
-        if (modelStanza.romanization === null || modelStanza.romanization.trim() === '') {
-          missingBlocks += 1
-        } else {
-          next.romanization = modelStanza.romanization
-          changed = true
-        }
-
-        if (modelStanza.english === null || modelStanza.english.trim() === '') {
-          missingBlocks += 1
-        } else {
-          next.english = modelStanza.english
-          changed = true
-        }
-
-        if (!changed) continue
-
-        nextTranslations[String(index)] = next
-        filledStanzas += 1
-
-        if (getMismatchNotice(index, requestedStanzas[index], next)) {
-          mismatchedStanzaNames.push(getStanzaName(index, requestedStanzas[index]))
-        }
-      }
-
-      if (filledStanzas === 0) {
+      if (fill.filledStanzas === 0) {
         setTranslationError(
           'The translation response did not contain usable Romanization or English text. Existing fields were left unchanged.'
         )
@@ -375,17 +364,34 @@ function LyricsView(): React.JSX.Element {
         return
       }
 
-      commitDraft({ ...current, translations: nextTranslations })
+      const mismatchedStanzaNames: string[] = []
+      for (const index of fill.changedStanzaIndexes) {
+        if (
+          getMismatchNotice(
+            index,
+            requestedStanzas[index],
+            getLyricsTranslation(fill.translations, index)
+          )
+        ) {
+          mismatchedStanzaNames.push(getStanzaName(index, requestedStanzas[index]))
+        }
+      }
+
+      commitDraft({ ...current, translations: fill.translations })
 
       const warnings: string[] = []
-      if (modelStanzas.length !== requestedStanzas.length) {
-        warnings.push(
-          `The response returned ${modelStanzas.length} stanza${modelStanzas.length === 1 ? '' : 's'} for ${requestedStanzas.length} source stanza${requestedStanzas.length === 1 ? '' : 's'}.`
-        )
+      const totalsMatch = fill.romanization.totalsMatch && fill.english.totalsMatch
+      const boundaryNote =
+        fill.countsDiffer && totalsMatch
+          ? `The AI inferred ${getStanzaCountLabel(fill.responseStanzaCount)} (source: ${fill.sourceStanzaCount}); matching line totals were aligned to your source stanzas.`
+          : null
+
+      if (fill.countsDiffer && !totalsMatch) {
+        warnings.push(getAlignmentTotalsMessage(fill))
       }
-      if (missingBlocks > 0) {
+      if (fill.missingBlocks > 0) {
         warnings.push(
-          `${missingBlocks} Romanization or English block${missingBlocks === 1 ? '' : 's'} ${missingBlocks === 1 ? 'was' : 'were'} missing or empty and skipped.`
+          `${fill.missingBlocks} Romanization or English block${fill.missingBlocks === 1 ? '' : 's'} ${fill.missingBlocks === 1 ? 'was' : 'were'} missing or empty and skipped.`
         )
       }
       if (mismatchedStanzaNames.length > 0) {
@@ -397,12 +403,12 @@ function LyricsView(): React.JSX.Element {
       if (warnings.length > 0) {
         setTranslationNotice({
           kind: 'warning',
-          text: `Translation applied with warnings. ${warnings.join(' ')}`
+          text: `Translation applied with warnings. ${[...warnings, ...(boundaryNote ? [boundaryNote] : [])].join(' ')}`
         })
       } else {
         setTranslationNotice({
           kind: 'success',
-          text: `Filled Romanization and English for ${filledStanzas} stanza${filledStanzas === 1 ? '' : 's'}.`
+          text: `Filled Romanization and English for ${fill.filledStanzas} stanza${fill.filledStanzas === 1 ? '' : 's'}.${boundaryNote ? ` ${boundaryNote}` : ''}`
         })
       }
     } catch {

@@ -120,7 +120,154 @@ export function getLyricsTranslation(
   return translations[String(index)] ?? { romanization: '', english: '' }
 }
 
+export type LyricsTranslationField = keyof LyricsTranslation
+
+export interface LyricsModelFillFieldSummary {
+  sourceLineTotal: number
+  responseLineTotal: number
+  totalsMatch: boolean
+  alignedByTotals: boolean
+}
+
+export interface LyricsModelFillResult {
+  translations: LyricsTranslations
+  filledStanzas: number
+  changedStanzaIndexes: number[]
+  missingBlocks: number
+  countsDiffer: boolean
+  sourceStanzaCount: number
+  responseStanzaCount: number
+  sourceLineTotal: number
+  romanization: LyricsModelFillFieldSummary
+  english: LyricsModelFillFieldSummary
+}
+
 type ModelBlockField = 'source' | 'romanization' | 'english'
+
+function getUsableModelFieldValue(
+  stanza: LyricsModelStanza,
+  field: LyricsTranslationField
+): string | null {
+  const value = stanza[field]
+  if (value === null || value.trim() === '') return null
+  return value
+}
+
+function getFlattenedModelField(
+  modelStanzas: LyricsModelStanza[],
+  field: LyricsTranslationField
+): { text: string; missingBlocks: number } {
+  const blocks: string[] = []
+  let missingBlocks = 0
+
+  for (const stanza of modelStanzas) {
+    const value = getUsableModelFieldValue(stanza, field)
+    if (value === null) {
+      missingBlocks += 1
+      continue
+    }
+
+    const normalized = normalizeLyricsBlockText(value)
+    if (normalized === '') {
+      missingBlocks += 1
+      continue
+    }
+    blocks.push(normalized)
+  }
+
+  return { text: blocks.join('\n'), missingBlocks }
+}
+
+/**
+ * Fills editable stanza fields from the model response. Equal stanza counts
+ * keep the original index-by-index behavior. When the counts differ, each
+ * field's non-empty blocks are concatenated in order and redistributed at the
+ * user's stanza boundaries according to the source line counts. A field whose
+ * total matches has the expected count in every stanza; a field whose total
+ * differs keeps the per-stanza validation warnings. Stanzas beyond a short
+ * response keep their existing values, and surplus lines stay in the last
+ * stanza. No lyric line is added, removed, merged with another line, or padded.
+ */
+export function fillLyricsTranslationsFromModel(
+  sourceStanzas: LyricsStanza[],
+  modelStanzas: LyricsModelStanza[],
+  existingTranslations: LyricsTranslations
+): LyricsModelFillResult {
+  const sourceStanzaCount = sourceStanzas.length
+  const responseStanzaCount = modelStanzas.length
+  const countsDiffer = sourceStanzaCount !== responseStanzaCount
+  const sourceLineTotal = sourceStanzas.reduce((total, stanza) => total + stanza.lines.length, 0)
+  const stanzaLineCounts = sourceStanzas.map((stanza) => stanza.lines.length)
+  const nextTranslations: LyricsTranslations = { ...existingTranslations }
+  const changedStanzaIndexes = new Set<number>()
+  const usableCount = Math.min(sourceStanzaCount, responseStanzaCount)
+  let missingBlocks = 0
+
+  const setField = (index: number, field: LyricsTranslationField, value: string): void => {
+    const existing = getLyricsTranslation(nextTranslations, index)
+    if (existing[field] === value) return
+
+    nextTranslations[String(index)] = { ...existing, [field]: value }
+    changedStanzaIndexes.add(index)
+  }
+
+  const fillField = (field: LyricsTranslationField): LyricsModelFillFieldSummary => {
+    const flattened = getFlattenedModelField(modelStanzas, field)
+    const responseLineTotal = countLyricsLines(flattened.text)
+    const totalsMatch = responseLineTotal === sourceLineTotal
+    const alignedByTotals = countsDiffer && totalsMatch
+
+    if (countsDiffer) {
+      missingBlocks += flattened.missingBlocks
+      if (flattened.text !== '') {
+        const lines = flattened.text.split('\n')
+        let offset = 0
+
+        for (let index = 0; index < sourceStanzaCount; index += 1) {
+          if (offset >= lines.length) break
+          const lineCount = stanzaLineCounts[index]
+          const isLast = index === sourceStanzaCount - 1
+          const end = isLast ? lines.length : Math.min(lines.length, offset + lineCount)
+          const chunk = lines.slice(offset, end).join('\n')
+          offset = end
+          if (chunk !== '') setField(index, field, chunk)
+        }
+      }
+    } else {
+      for (let index = 0; index < usableCount; index += 1) {
+        const value = getUsableModelFieldValue(modelStanzas[index], field)
+        if (value === null) {
+          missingBlocks += 1
+          continue
+        }
+        setField(index, field, value)
+      }
+    }
+
+    return {
+      sourceLineTotal,
+      responseLineTotal,
+      totalsMatch,
+      alignedByTotals
+    }
+  }
+
+  const romanization = fillField('romanization')
+  const english = fillField('english')
+
+  return {
+    translations: nextTranslations,
+    filledStanzas: changedStanzaIndexes.size,
+    changedStanzaIndexes: [...changedStanzaIndexes].sort((first, second) => first - second),
+    missingBlocks,
+    countsDiffer,
+    sourceStanzaCount,
+    responseStanzaCount,
+    sourceLineTotal,
+    romanization,
+    english
+  }
+}
 
 function stripOuterCodeFence(text: string): string {
   const normalized = text.replace(/\r\n?/g, '\n')
